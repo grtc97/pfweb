@@ -9,22 +9,31 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from app.api.routes.chat import limiter, router as chat_router
+from app.api.routes.chat import limiter
+from app.api.routes.chat import router as chat_router
 from app.api.routes.contact import router as contact_router
+from app.api.routes.feedback import router as feedback_router
 from app.api.routes.health import router as health_router
 from app.core.config import settings
+from app.core.logging_config import (
+    REQUEST_ID_HEADER,
+    configure_logging,
+    request_context_middleware,
+    resolve_log_format,
+)
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+configure_logging(resolve_log_format(settings.log_format, settings.environment), settings.log_level)
 logger = logging.getLogger("webpf")
 
 
 def _register_error_handlers(app: FastAPI) -> None:
     """Return JSON (never a traceback) for rate limits and unexpected errors."""
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    # slowapi's handler is typed for RateLimitExceeded, narrower than Starlette expects.
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)  # type: ignore[arg-type]
 
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+        logger.error("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
         return JSONResponse(status_code=500, content={"detail": "Internal server error"})
 
 
@@ -37,13 +46,18 @@ def _register_middleware(app: FastAPI) -> None:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[REQUEST_ID_HEADER],
     )
+    # Added last so it is outermost: every request, including rate-limited and
+    # CORS-rejected ones, gets a request ID and one summary log line.
+    app.middleware("http")(request_context_middleware)
 
 
 def _register_routes(app: FastAPI) -> None:
-    """Mount the health, chat and contact routers under /api."""
+    """Mount the health, chat, feedback and contact routers under /api."""
     app.include_router(health_router, prefix="/api", tags=["health"])
     app.include_router(chat_router, prefix="/api", tags=["chat"])
+    app.include_router(feedback_router, prefix="/api", tags=["chat"])
     app.include_router(contact_router, prefix="/api", tags=["contact"])
 
     @app.get("/")
@@ -60,7 +74,9 @@ def create_app() -> FastAPI:
     _register_middleware(app)
     _register_routes(app)
 
-    logger.info("%s started (chat_mode=%s, contact_mode=%s)", settings.app_name, settings.chat_mode, settings.contact_mode)
+    logger.info(
+        "%s started (chat_mode=%s, contact_mode=%s)", settings.app_name, settings.chat_mode, settings.contact_mode
+    )
     return app
 
 

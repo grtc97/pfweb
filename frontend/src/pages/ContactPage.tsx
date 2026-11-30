@@ -1,34 +1,36 @@
 import { useEffect } from 'react'
 
 import { ContactForm } from '../components/ContactForm'
-import type { Portfolio } from '../types/portfolio'
+import { BUTTON_CLASS } from '../components/common/buttonStyles'
+import { CONTACT_PAGE } from '../content/pages'
+import { CONTACT_LINKS } from '../content/profile'
 
-type ContactPageProps = {
-    portfolio: Portfolio
-}
-
-export function ContactPage({ portfolio }: ContactPageProps) {
+/** "Let's Connect": intro text (content/pages.ts), profile links (content/profile.ts) and the contact form. */
+export function ContactPage() {
     useEffect(() => {
-        document.title = `${portfolio.name} | Contact`
-    }, [portfolio.name])
+        document.title = CONTACT_PAGE.title
+    }, [])
 
     return (
-        <section id="contact" className="section-card">
+        <section id="contact" className="section-card contact-page" aria-labelledby="contact-heading">
             <div className="section-header">
-                <h2>Contact Me</h2>
+                <h2 id="contact-heading">{CONTACT_PAGE.heading}</h2>
             </div>
             <div className="contact-content">
-                {portfolio.contact_note ? <p>{portfolio.contact_note}</p> : null}
+                {CONTACT_PAGE.intro.map((paragraph) => (
+                    <p key={paragraph}>{paragraph}</p>
+                ))}
                 <div className="contact-links">
-                    {portfolio.contact_links.map((link) => (
+                    {CONTACT_LINKS.map((link) => (
                         <a
                             key={link.url}
                             href={link.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="contact-link"
+                            className={BUTTON_CLASS}
                         >
                             {link.label}
+                            <span className="sr-only"> (opens in a new tab)</span>
                         </a>
                     ))}
                 </div>

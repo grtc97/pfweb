@@ -1,0 +1,51 @@
+"""Shared pytest setup.
+
+Tests marked ``@pytest.mark.live`` call a real paid API (OpenAI). They are
+skipped unless the ``OPENAI_API_KEY`` environment variable is set, so the
+default run (locally and in CI) stays offline and free. The key in
+``backend/.env`` does not count: export it in the shell to opt in, e.g.
+``OPENAI_API_KEY=sk-... python -m pytest -m live``.
+"""
+
+import logging
+import os
+
+import pytest
+
+# Enables the ``pytester`` fixture used by test_live_marker.py.
+pytest_plugins = ["pytester"]
+
+logger = logging.getLogger("webpf.tests")
+
+LIVE_SKIP_REASON = "live test: set the OPENAI_API_KEY environment variable to run it"
+
+
+def live_tests_enabled() -> bool:
+    """True when a real API key is available in the environment."""
+    return bool(os.environ.get("OPENAI_API_KEY", "").strip())
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Skip every ``live``-marked test when no API key is set."""
+    if live_tests_enabled():
+        return
+    skip_live = pytest.mark.skip(reason=LIVE_SKIP_REASON)
+    skipped = 0
+    for item in items:
+        if "live" in item.keywords:
+            item.add_marker(skip_live)
+            skipped += 1
+    if skipped:
+        logger.info("Skipped %d live test(s): OPENAI_API_KEY not set", skipped)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_token_budget() -> None:
+    """Start every test with an unused daily token budget.
+
+    Imported here, not at module level, so test modules can set CHAT_MODE and
+    reload settings before the app is first imported.
+    """
+    from app.services.usage_budget import token_budget
+
+    token_budget.reset()

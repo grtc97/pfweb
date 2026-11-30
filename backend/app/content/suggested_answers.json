@@ -1,0 +1,17 @@
+{
+    "_note": "Fixed answers for the chatbot's suggested-question chips, served without calling the model. Each 'question' must match a chip in frontend/src/components/ChatbotWidget.tsx (SUGGESTED_PROMPTS). Write answers from chatcontent.md facts only.",
+    "answers": [
+        {
+            "question": "Are you looking for a new full-time role?",
+            "answer": "Yes. Ganesh is actively looking for a full-time role as a **Senior AI Engineer**, **Senior Data Scientist** or **Generative AI / LLM Engineer**. He is open to roles in Pune, India (on-site or hybrid) or fully remote, and can join immediately, with no notice period. You can reach him on [LinkedIn](https://www.linkedin.com/in/ganeshr5) or through the Contact page."
+        },
+        {
+            "question": "What AI projects have you built?",
+            "answer": "Ganesh's AI projects include:\n\n- **Zero Token Architecture Finance Chatbot**: a corporate-finance assistant that answers with zero-token, deterministic \"artifacts\" wherever it can and escalates to a paid LLM only when a question needs it, to cut token cost.\n- **Wakau Recommendation System** (JetSynthesys): a content recommender for a short-video platform, built from video, image, audio, text and interaction data and deployed on AWS. It was part of the team's Amazon AI Awards 2021 win.\n- **This portfolio's AI assistant**: an LLM chatbot with a FastAPI backend that answers from his portfolio content.\n\nAs an independent AI engineer (2022 – 2025), he also built RAG chatbots and agentic workflows for enterprise clients."
+        },
+        {
+            "question": "Tell me about your experience with RAG and chatbots.",
+            "answer": "As an independent AI engineer and data scientist (2022 – 2025), Ganesh built LLM-based chatbots and RAG systems with vector search over private knowledge bases for enterprise clients, using PEFT/LoRA fine-tuning and model quantization. He also built AI agents and agentic workflows, and created domain-specific evaluation datasets to measure their performance. His own projects include the **Zero Token Architecture Finance Chatbot**, which routes questions to zero-token answers before escalating to an LLM, and this portfolio's AI assistant."
+        }
+    ]
+}

@@ -1,6 +1,7 @@
 import { FormEvent, useMemo, useState } from 'react'
 
 import { sendContactMessage } from '../services/api'
+import { BUTTON_CLASS } from './common/buttonStyles'
 import { logError } from '../services/logger'
 import type { ContactResponse } from '../types/portfolio'
 
@@ -169,7 +170,7 @@ export function ContactForm() {
                 </p>
             ) : null}
 
-            <button className="primary-button contact-submit" type="submit" disabled={!canSubmit}>
+            <button className={`${BUTTON_CLASS} contact-submit`} type="submit" disabled={!canSubmit}>
                 {isSubmitting ? 'Sending...' : 'Send Message'}
             </button>
         </form>

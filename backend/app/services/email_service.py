@@ -15,7 +15,6 @@ to a provider, so callers can tell visitors the truth.
 
 import logging
 import smtplib
-import socket
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formataddr
@@ -186,7 +185,7 @@ def _send_via_smtp(submission: ContactSubmission) -> None:
     except smtplib.SMTPAuthenticationError as exc:
         logger.exception("Contact-form SMTP authentication failed")
         raise EmailServiceError(MISCONFIGURED_MESSAGE) from exc
-    except (smtplib.SMTPException, socket.timeout, OSError) as exc:
+    except (TimeoutError, smtplib.SMTPException, OSError) as exc:
         logger.exception("Contact-form SMTP send failed (host may block outbound SMTP)")
         raise EmailServiceError(RETRY_LATER_MESSAGE) from exc
 

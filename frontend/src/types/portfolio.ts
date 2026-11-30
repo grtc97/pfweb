@@ -1,12 +1,11 @@
+/**
+ * Shared types: website content (content/profile.ts, content/experience.ts)
+ * and the backend API (chat, contact, health).
+ */
+
 export type ContactLink = {
     label: string
     url: string
-}
-
-export type Project = {
-    title: string
-    description: string
-    tags: string[]
 }
 
 export type ExperienceItem = {
@@ -17,24 +16,16 @@ export type ExperienceItem = {
     highlights: string[]
 }
 
+/** A named group of skills, e.g. "Generative AI & LLMs". */
+export type SkillGroup = {
+    name: string
+    skills: string[]
+}
+
 export type EducationItem = {
     institution: string
     degree: string
     years: string
-}
-
-export type Portfolio = {
-    name: string
-    title: string
-    location: string
-    summary: string[]
-    skills: string[]
-    experience: ExperienceItem[]
-    education: EducationItem[]
-    projects: Project[]
-    honors: string[]
-    contact_links: ContactLink[]
-    contact_note: string
 }
 
 export type ChatMessage = {
@@ -42,7 +33,25 @@ export type ChatMessage = {
     content: string
 }
 
-export type ChatResponse = {
+/** Where an answer came from: the model, a fixed answer, the salary guard,
+ *  the "can't answer right now" fallback, or mock mode. */
+export type ChatSource = 'llm' | 'suggested' | 'guard' | 'fallback' | 'mock'
+
+/** The result of a streamed answer, once the stream has finished. */
+export type ChatStreamResult = {
+    answer: string
+    source?: ChatSource
+    /** The answer's X-Request-ID, used to link a rating to the backend logs. */
+    requestId?: string
+}
+
+export type FeedbackRating = 'up' | 'down'
+
+export type FeedbackPayload = {
+    request_id: string
+    rating: FeedbackRating
+    source?: ChatSource
+    question: string
     answer: string
 }
 
@@ -65,6 +74,8 @@ export type HealthResponse = {
     chat_content_loaded: boolean
     chat_content_file_exists: boolean
     openai_configured: boolean
+    /** False when the chatbot's kill switch is on or its daily budget is used up. */
+    chat_available?: boolean
     contact_mode?: string
     contact_configured?: boolean
 }

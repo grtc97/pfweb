@@ -8,8 +8,8 @@ import pytest
 
 os.environ["CONTACT_MODE"] = "mock"
 
-from app.core.config import get_settings  # noqa: E402
 import app.core.config as config_module  # noqa: E402
+from app.core.config import get_settings  # noqa: E402
 
 get_settings.cache_clear()
 config_module.settings = get_settings()
@@ -193,9 +193,7 @@ def test_smtp_sanitizes_a_name_with_embedded_newlines(smtp_mode: None, recording
     assert sent["From"] == '"Evil Bcc: attacker@example.com: Hello (via website message)" <sender@example.com>'
 
 
-def test_smtp_sanitizes_a_subject_with_embedded_newlines(
-    smtp_mode: None, recording_smtp: type[_RecordingSMTP]
-) -> None:
+def test_smtp_sanitizes_a_subject_with_embedded_newlines(smtp_mode: None, recording_smtp: type[_RecordingSMTP]) -> None:
     _send(subject="Evil\r\nBcc: attacker@example.com")
 
     sent = recording_smtp.sent_messages[0]
@@ -204,9 +202,7 @@ def test_smtp_sanitizes_a_subject_with_embedded_newlines(
     assert sent["Subject"] == "[Portfolio Contact] Evil Bcc: attacker@example.com"
 
 
-def test_smtp_falls_back_to_generic_name_and_subject(
-    smtp_mode: None, recording_smtp: type[_RecordingSMTP]
-) -> None:
+def test_smtp_falls_back_to_generic_name_and_subject(smtp_mode: None, recording_smtp: type[_RecordingSMTP]) -> None:
     _send(name="   ", subject="   ")
 
     sent = recording_smtp.sent_messages[0]

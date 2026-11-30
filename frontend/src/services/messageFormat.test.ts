@@ -18,7 +18,9 @@ describe('parseInline', () => {
 
 describe('links', () => {
     it('turns [label](url) into a link segment, adding https:// to www. addresses', () => {
-        expect(parseInline('Connect via [LinkedIn](www.linkedin.com/in/someone) or [GitHub](https://github.com/someone).')).toEqual([
+        expect(
+            parseInline('Connect via [LinkedIn](www.linkedin.com/in/someone) or [GitHub](https://github.com/someone).'),
+        ).toEqual([
             { text: 'Connect via ', bold: false },
             { text: 'LinkedIn', bold: false, href: 'https://www.linkedin.com/in/someone' },
             { text: ' or ', bold: false },
@@ -98,6 +100,8 @@ describe('parseMessage', () => {
     })
 
     it('returns plain text unchanged as one paragraph', () => {
-        expect(parseMessage('Hello there!')).toEqual([{ type: 'paragraph', lines: [[{ text: 'Hello there!', bold: false }]] }])
+        expect(parseMessage('Hello there!')).toEqual([
+            { type: 'paragraph', lines: [[{ text: 'Hello there!', bold: false }]] },
+        ])
     })
 })

@@ -1,102 +1,72 @@
 import { useEffect } from 'react'
 
-import type { Portfolio } from '../types/portfolio'
+import { ClosingCta } from '../components/common/ClosingCta'
+import { EarlierRoles, EducationList, ExperienceEntry, SkillGroups } from '../components/experience/ExperienceSections'
+import { EARLIER_EXPERIENCE, EDUCATION, EXPERIENCE, HONORS, SKILL_GROUPS } from '../content/experience'
+import { EXPERIENCE_PAGE } from '../content/pages'
 
-type ExperiencePageProps = {
-    portfolio: Portfolio
-}
+/**
+ * Experience first (recent roles, then a compact "Earlier roles" list), then
+ * Skills, Education and Honors, ending with a call to action. Career facts
+ * come from content/experience.ts; page text from content/pages.ts.
+ */
+export function ExperiencePage() {
+    const { headings, cta } = EXPERIENCE_PAGE
 
-export function ExperiencePage({ portfolio }: ExperiencePageProps) {
     useEffect(() => {
-        document.title = `${portfolio.name} | Experience`
-    }, [portfolio.name])
+        document.title = EXPERIENCE_PAGE.title
+    }, [])
 
     return (
-        <>
-            <section id="education" className="section-card">
-                <div className="section-header">
-                    <h2>Education</h2>
-                </div>
-                <div className="education-list">
-                    {portfolio.education.map((edu) => (
-                        <div key={edu.institution} className="education-item">
-                            <div className="edu-header">
-                                <h4>{edu.institution}</h4>
-                                {edu.years ? <span className="year">{edu.years}</span> : null}
-                            </div>
-                            {edu.degree ? <p className="degree">{edu.degree}</p> : null}
-                        </div>
-                    ))}
-                </div>
+        <div className="experience-page">
+            <section id="experience" className="xp-section" aria-labelledby="experience-heading">
+                <h2 id="experience-heading" className="xp-section-heading">
+                    {headings.experience}
+                </h2>
+                {EXPERIENCE.map((item) => (
+                    <ExperienceEntry key={`${item.company}-${item.role}`} item={item} />
+                ))}
+                <EarlierRoles heading={headings.earlierRoles} items={EARLIER_EXPERIENCE} />
             </section>
 
-            <section id="experience" className="section-card">
-                <div className="section-header">
-                    <h2>Experience</h2>
-                </div>
-                <div className="experience-list">
-                    {portfolio.experience.map((exp) => (
-                        <div key={`${exp.company}-${exp.role}`} className="experience-item">
-                            <div className="exp-header">
-                                <h4>{exp.role}</h4>
-                                <span className="duration">{exp.duration}</span>
-                            </div>
-                            <p className="company">{exp.company}</p>
-                            {exp.location ? <p className="field">{exp.location}</p> : null}
-                            <ul className="highlights-list">
-                                {exp.highlights.map((highlight) => (
-                                    <li key={highlight}>{highlight}</li>
-                                ))}
-                            </ul>
-                        </div>
-                    ))}
-                </div>
+            {SKILL_GROUPS.length > 0 ? (
+                <section id="skills" className="xp-section" aria-labelledby="skills-heading">
+                    <h2 id="skills-heading" className="xp-section-heading">
+                        {headings.skills}
+                    </h2>
+                    <SkillGroups groups={SKILL_GROUPS} />
+                </section>
+            ) : null}
+
+            <section id="education" className="xp-section" aria-labelledby="education-heading">
+                <h2 id="education-heading" className="xp-section-heading">
+                    {headings.education}
+                </h2>
+                <EducationList items={EDUCATION} />
             </section>
 
-            <section id="skills" className="section-card">
-                <div className="section-header">
-                    <h2>Skills</h2>
-                </div>
-                <div className="skills-grid">
-                    {portfolio.skills.map((skill) => (
-                        <div key={skill} className="skill-tag">
-                            {skill}
-                        </div>
-                    ))}
-                </div>
-            </section>
-
-            <section id="projects" className="section-card">
-                <div className="section-header">
-                    <h2>Projects</h2>
-                </div>
-                <div className="projects-grid">
-                    {portfolio.projects.map((project) => (
-                        <div key={project.title} className="project-card">
-                            <h4>{project.title}</h4>
-                            <p>{project.description}</p>
-                            <div className="tags">
-                                {project.tags.map((tag) => (
-                                    <span key={tag} className="tag">{tag}</span>
-                                ))}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            </section>
-
-            {portfolio.honors.length > 0 ? (
-                <section id="honors" className="section-card">
-                    <div className="section-header">
-                        <h2>Honors & Awards</h2>
-                    </div>
-                    <ul className="highlights-list">
-                        {portfolio.honors.map((honor) => (
+            {HONORS.length > 0 ? (
+                <section id="honors" className="xp-section" aria-labelledby="honors-heading">
+                    <h2 id="honors-heading" className="xp-section-heading">
+                        {headings.honors}
+                    </h2>
+                    <ul className="xp-bullets xp-honors">
+                        {HONORS.map((honor) => (
                             <li key={honor}>{honor}</li>
                         ))}
                     </ul>
                 </section>
             ) : null}
-        </>
+
+            <ClosingCta
+                headingId="experience-cta-heading"
+                heading={cta.heading}
+                actions={[
+                    { kind: 'external', label: cta.linkedin.label, href: cta.linkedin.href },
+                    { kind: 'route', label: cta.contact.label, to: cta.contact.href },
+                    { kind: 'route', label: cta.projects.label, to: cta.projects.href },
+                ]}
+            />
+        </div>
     )
 }

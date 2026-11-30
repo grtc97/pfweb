@@ -13,7 +13,11 @@ function renderSegments(segments: InlineSegment[]) {
                 </a>
             )
         }
-        return segment.bold ? <strong key={index}>{segment.text}</strong> : <Fragment key={index}>{segment.text}</Fragment>
+        return segment.bold ? (
+            <strong key={index}>{segment.text}</strong>
+        ) : (
+            <Fragment key={index}>{segment.text}</Fragment>
+        )
     })
 }
 

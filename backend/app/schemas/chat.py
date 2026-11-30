@@ -35,7 +35,32 @@ class ChatRequest(BaseModel):
         return value
 
 
+AnswerSource = Literal["llm", "suggested", "guard", "fallback", "mock"]
+
+
 class ChatResponse(BaseModel):
-    """The assistant's answer."""
+    """The assistant's answer and where it came from (model, fixed answer, ...)."""
 
     answer: str
+    source: AnswerSource = "llm"
+
+
+class FeedbackRequest(BaseModel):
+    """A visitor's thumbs up/down on one answer.
+
+    ``request_id`` is the answer's ``X-Request-ID``, which links the rating to
+    that request's log lines (source, model, tokens). The question and answer
+    are optional and cut to a short length before they are logged.
+    """
+
+    request_id: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
+    rating: Literal["up", "down"]
+    source: AnswerSource | None = None
+    question: str = Field(default="", max_length=4000)
+    answer: str = Field(default="", max_length=8000)
+
+
+class FeedbackResponse(BaseModel):
+    """Acknowledgement that the rating was recorded."""
+
+    recorded: bool = True

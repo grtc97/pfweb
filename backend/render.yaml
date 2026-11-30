@@ -6,7 +6,8 @@ services:
     rootDir: backend
     # requirements.txt lives at the project root (one level above rootDir).
     buildCommand: pip install -r ../requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    # --no-access-log: the app logs one structured line per request itself.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --no-access-log
     healthCheckPath: /api/health
     envVars:
       - key: ENVIRONMENT
@@ -17,8 +18,22 @@ services:
         value: gpt-6-luna
       - key: OPENAI_MAX_COMPLETION_TOKENS
         value: "2000"
+      - key: OPENAI_TIMEOUT_SECONDS
+        value: "30"
+      - key: OPENAI_MAX_RETRIES
+        value: "1"
+      - key: OPENAI_FALLBACK_MODEL
+        value: gpt-4o-mini
       - key: CHAT_MODE
         value: openai
+      # Kill switch: set to "false" in the dashboard to stop all model calls.
+      - key: CHAT_ENABLED
+        value: "true"
+      # Daily cap on model tokens (in memory: resets when the service restarts).
+      - key: CHAT_DAILY_TOKEN_BUDGET
+        value: "300000"
+      - key: FEEDBACK_RATE_LIMIT
+        value: "20"
       - key: CHAT_RATE_LIMIT
         value: "10"
       # Render's free plan blocks outbound SMTP, so email goes via Resend's

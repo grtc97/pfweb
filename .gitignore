@@ -38,6 +38,7 @@ htmlcov/
 # --- Node / Frontend ---
 node_modules/
 frontend/dist/
+frontend/dist-ssr/
 dist/
 .vite/
 *.tsbuildinfo
@@ -83,6 +84,10 @@ Desktop.ini
 
 # --- Personal reference docs (not for public repo) ---
 DOCUMENTATION.md
+genai-system-design-tutorial-*.docx
+
+# Windows download markers (WSL)
+*:Zone.Identifier
 
 # --- Misc build / temp ---
 *.tmp
@@ -93,3 +98,6 @@ build/
 
 # Accidental npm init in backend (Python project)
 backend/package-lock.json
+
+# Private security notes
+/SECURITY.md

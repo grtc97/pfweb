@@ -1,75 +1,33 @@
-import { useEffect, useState } from 'react'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 
 import { ChatbotWidget } from './components/ChatbotWidget'
-import { BlogPage } from './pages/BlogPage'
+import { ScrollToHash } from './components/ScrollToHash'
 import { ContactPage } from './pages/ContactPage'
 import { ExperiencePage } from './pages/ExperiencePage'
 import { HomePage } from './pages/HomePage'
-import { loadPortfolio } from './services/portfolio'
-import { logError } from './services/logger'
-import type { Portfolio } from './types/portfolio'
+import { ProjectsPage } from './pages/ProjectsPage'
+import { PROFILE } from './content/profile'
 
-const NAV_LINKS = [
+export const NAV_LINKS = [
     { to: '/', label: 'Home', end: true },
     { to: '/experience', label: 'Experience', end: false },
-    { to: '/blog', label: 'Blog', end: false },
+    { to: '/projects', label: 'Projects', end: false },
     { to: '/contact', label: 'Contact', end: false },
 ]
 
-function describeLoadError(error: unknown): string {
-    return error instanceof Error ? error.message : 'Failed to load portfolio content.'
-}
-
+/**
+ * Layout shared by every page: nav, page header (except on Home, which has
+ * its own hero), the current page, footer and the chatbot sidebar. All
+ * content is built in (src/content/*), so pages render with no loading step.
+ */
 export default function App() {
-    const [portfolio, setPortfolio] = useState<Portfolio | null>(null)
-    const [error, setError] = useState<string | null>(null)
-    const [retryCount, setRetryCount] = useState(0)
-
-    useEffect(() => {
-        let cancelled = false
-        setError(null)
-
-        loadPortfolio()
-            .then((data) => {
-                if (!cancelled) {
-                    setPortfolio(data)
-                }
-            })
-            .catch((fetchError: unknown) => {
-                logError('Failed to load portfolio content', fetchError)
-                if (!cancelled) {
-                    setError(describeLoadError(fetchError))
-                }
-            })
-
-        return () => {
-            cancelled = true
-        }
-    }, [retryCount])
-
-    if (error) {
-        return (
-            <div className="app-state">
-                <h1>Portfolio unavailable</h1>
-                <p>{error}</p>
-                <button className="primary-button" type="button" onClick={() => setRetryCount((count) => count + 1)}>
-                    Retry
-                </button>
-            </div>
-        )
-    }
-
-    if (!portfolio) {
-        return (
-            <div className="app-state">
-                <h1>Loading Ganesh R's portfolio...</h1>
-            </div>
-        )
-    }
+    // Home has its own hero (with the page's only h1), so the shared
+    // name/title/location header is shown on the other pages only.
+    const isHome = useLocation().pathname === '/'
 
     return (
         <div className="app-layout">
+            <ScrollToHash />
             <nav className="site-nav-bar" aria-label="Main">
                 <div className="site-nav">
                     {NAV_LINKS.map((link) => (
@@ -86,25 +44,32 @@ export default function App() {
             </nav>
 
             <main className="main-content">
-                <header className="page-header">
-                    <div className="header-content">
-                        <h1>{portfolio.name}</h1>
-                        <p className="headline">{portfolio.title}</p>
-                        <p className="location">{portfolio.location}</p>
-                    </div>
-                </header>
+                {isHome ? null : (
+                    <header className="page-header">
+                        <div className="header-content">
+                            <h1>{PROFILE.name}</h1>
+                            <p className="headline">{PROFILE.title}</p>
+                            <p className="location">{PROFILE.location}</p>
+                        </div>
+                    </header>
+                )}
 
                 <div className="page-content">
                     <Routes>
-                        <Route path="/" element={<HomePage portfolio={portfolio} />} />
-                        <Route path="/experience" element={<ExperiencePage portfolio={portfolio} />} />
-                        <Route path="/blog" element={<BlogPage portfolio={portfolio} />} />
-                        <Route path="/contact" element={<ContactPage portfolio={portfolio} />} />
+                        <Route path="/" element={<HomePage />} />
+                        <Route path="/experience" element={<ExperiencePage />} />
+                        <Route path="/projects" element={<ProjectsPage />} />
+                        {/* The Blog page was removed for now; old /blog links go to Home. */}
+                        <Route path="/blog" element={<Navigate to="/" replace />} />
+                        <Route path="/contact" element={<ContactPage />} />
                     </Routes>
                 </div>
 
                 <footer className="site-footer">
-                    <p>&copy; {new Date().getFullYear()} {portfolio.name}</p>
+                    {/* The year can differ between build time and viewing time. */}
+                    <p suppressHydrationWarning>
+                        &copy; {new Date().getFullYear()} {PROFILE.name}
+                    </p>
                 </footer>
             </main>
 

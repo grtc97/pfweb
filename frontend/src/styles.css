@@ -19,8 +19,25 @@
     --text: #3a3836;
     --muted: #6c6a68;
     --neutral-bg: #e2e0dc;
+    /* Grey text on the grey cards: darker than --muted so it keeps
+       accessible contrast (about 5.8:1 on --neutral-bg; --muted would be ~4.1:1). */
+    --muted-on-card: #55524f;
     --neutral-border: #d6d3ce;
     --shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+
+    /* Shared type scale for every page (Home, Experience, Projects, Contact),
+       so the same kind of text looks the same everywhere. Mobile values here;
+       wider screens override a few below. The chatbot keeps its own sizes. */
+    /* Name: 20% smaller than the earlier 2.1rem / 2.6rem (2026-11-25). */
+    --fs-name: 1.68rem;
+    --fs-title: 1.05rem;
+    --fs-section: 1.4rem;
+    --fs-card-title: 1.08rem;
+    --fs-body: 1rem;
+    --fs-card-body: 0.95rem;
+    --fs-meta: 0.9rem;
+    --fs-button: 0.95rem;
+    --lh-body: 1.55;
 
     /* Chatbot window palette: light-blue title bar and body with a warm amber
        accent. Amber complements the site's teal without repeating it, and
@@ -68,8 +85,24 @@ body {
 
 button,
 a,
+input,
 textarea {
     font: inherit;
+}
+
+@media (min-width: 640px) {
+    :root {
+        --fs-name: 2.08rem;
+        --fs-section: 1.6rem;
+    }
+}
+
+/* One visible keyboard-focus style for all page content and the nav. */
+.main-content a:focus-visible,
+.main-content button:focus-visible,
+.site-nav-link:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
 }
 
 a {
@@ -98,10 +131,11 @@ button {
     grid-row: 1;
     display: flex;
     justify-content: center;
-    padding: 16px 24px;
+    /* Half the earlier 16px above and below the nav buttons (buttons unchanged). */
+    padding: 8px 24px;
     border: 1px solid var(--neutral-border);
     background: var(--card);
-    margin-bottom: 32px;
+    margin-bottom: 0;
 }
 
 .sidebar {
@@ -150,6 +184,17 @@ button {
        (see .sidebar) rather than living inside this scrolling box. */
 }
 
+/* Desktop: start the page content so the top of the name lines up with the
+   top of the chatbot window. The window's top edge sits at
+   100vh - bottom gap - 82.5vh = 17.5vh - gap, so the space above the name is
+   that minus the nav bar's height (60px: 44px buttons + 2 x 8px padding +
+   borders). */
+@media (min-width: 1025px) {
+    .main-content {
+        padding-top: max(16px, calc(17.5vh - var(--cb-gap) - 60px));
+    }
+}
+
 .page-content {
     /* Grows to fill any leftover height so .site-footer always lands at the
        bottom of the viewport on short pages (Home, Blog) instead of floating
@@ -183,18 +228,31 @@ button {
     border-bottom: 2px solid var(--neutral-border);
 }
 
-.header-content h1 {
-    font-size: 2.8rem;
+/* Name, title and location look identical on every page: the shared header
+   here (Experience, Projects, Contact) and the Home hero (.home-name,
+   .home-title, .home-positioning). */
+.header-content h1,
+.home-name {
     margin: 0;
+    font-size: var(--fs-name);
     line-height: 1.1;
 }
 
-/* Same look as the .headline line above it (body text colour, 1rem);
-   only the spacing differs. */
-.location {
-    color: var(--text);
+.headline,
+.home-title {
     margin: 8px 0 0;
-    font-size: 1rem;
+    color: var(--accent-strong);
+    font-weight: 700;
+    font-size: var(--fs-title);
+    line-height: 1.35;
+}
+
+.location,
+.home-positioning {
+    margin: 6px 0 0;
+    color: var(--muted);
+    font-size: var(--fs-body);
+    line-height: 1.5;
 }
 
 .site-nav {
@@ -221,17 +279,6 @@ button {
     background: var(--accent-soft-bg);
 }
 
-.site-nav-link-active {
-    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
-    color: #ffffff;
-    border-color: transparent;
-}
-
-.empty-state-text {
-    color: var(--muted);
-    font-style: italic;
-}
-
 .section-card {
     margin-bottom: 24px;
     padding-bottom: 20px;
@@ -245,146 +292,12 @@ button {
     align-items: flex-start;
 }
 
-.section-header h2 {
+.section-header h2,
+.home-section-heading,
+.xp-section-heading {
     margin: 0;
-    font-size: 1.8rem;
+    font-size: var(--fs-section);
     line-height: 1.2;
-}
-
-.summary-list {
-    margin: 0;
-    padding-left: 20px;
-    color: var(--muted);
-    line-height: 1.7;
-    text-align: justify;
-}
-
-.summary-list li + li {
-    margin-top: 10px;
-}
-
-.education-list,
-.experience-list {
-    display: grid;
-    gap: 24px;
-}
-
-.education-item,
-.experience-item {
-    padding: 20px;
-    border-radius: 12px;
-    background: var(--neutral-bg);
-    border: 1px solid var(--neutral-border);
-}
-
-.edu-header,
-.exp-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: start;
-    margin-bottom: 8px;
-    gap: 12px;
-}
-
-.edu-header h4,
-.exp-header h4 {
-    margin: 0;
-    font-size: 1.1rem;
-    flex: 1;
-}
-
-.year,
-.duration {
-    color: var(--accent-strong);
-    font-size: 0.85rem;
-    white-space: nowrap;
-}
-
-.company,
-.degree {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.95rem;
-    margin-bottom: 4px;
-}
-
-.field {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.9rem;
-    opacity: 0.8;
-}
-
-.highlights-list {
-    margin: 12px 0 0;
-    padding-left: 20px;
-    color: var(--muted);
-    font-size: 0.95rem;
-}
-
-.highlights-list li+li {
-    margin-top: 8px;
-}
-
-.skills-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 12px;
-}
-
-.skill-tag {
-    padding: 12px 16px;
-    border-radius: 8px;
-    background: var(--accent-soft-bg);
-    border: 1px solid var(--accent-soft);
-    text-align: center;
-    font-size: 0.95rem;
-    color: var(--text);
-}
-
-.projects-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 20px;
-}
-
-.project-card {
-    padding: 20px;
-    border-radius: 12px;
-    background: var(--neutral-bg);
-    border: 1px solid var(--neutral-border);
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.project-card h4 {
-    margin: 0;
-    font-size: 1.1rem;
-    line-height: 1.08;
-}
-
-.project-card p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.95rem;
-    line-height: 1.6;
-    text-align: justify;
-}
-
-.tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 8px;
-}
-
-.tag {
-    padding: 6px 12px;
-    border-radius: 20px;
-    background: var(--accent-soft-bg);
-    border: 1px solid var(--accent-soft);
-    font-size: 0.85rem;
 }
 
 .contact-content {
@@ -392,11 +305,18 @@ button {
     gap: 20px;
 }
 
-.contact-content>p {
+/* Contact is the only section on its page, so its bottom border would stack
+   with the footer's top border. The footer's line alone is enough. */
+.section-card.contact-page {
+    border-bottom: none;
+}
+
+.contact-content > p {
     margin: 0;
     color: var(--muted);
-    line-height: 1.7;
-    text-align: justify;
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+    text-align: left;
 }
 
 .contact-links {
@@ -405,43 +325,50 @@ button {
     gap: 12px;
 }
 
-.contact-link {
-    padding: 10px 16px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
-    color: #ffffff;
-    font-weight: 600;
-    font-size: 0.9rem;
-    transition: transform 160ms ease, opacity 160ms ease;
-    display: inline-block;
-}
-
-.contact-link:hover {
-    transform: translateY(-2px);
-    opacity: 0.9;
-}
-
 .contact-form {
+    /* Labels sit in a fixed-width left column, on the same line as their box. */
+    --contact-label-width: 76px;
+    --contact-label-gap: 12px;
     display: grid;
     gap: 16px;
     /* More breathing room between this box and the LinkedIn/GitHub links
        above it. */
     margin-top: 40px;
     padding: 24px;
-    border: 1px solid var(--neutral-border);
+    /* Same fill and border as the "Ask my AI assistant" invite. */
+    border: 1px solid var(--accent-soft);
     border-radius: 16px;
-    background: var(--card);
+    background: var(--accent-soft-bg);
 }
 
 .contact-field {
     display: grid;
-    gap: 8px;
+    grid-template-columns: var(--contact-label-width) minmax(0, 1fr);
+    column-gap: var(--contact-label-gap);
+    row-gap: 4px;
+    align-items: center;
+}
+
+/* Message: label lines up with the first line of the taller box. */
+.contact-field:has(textarea) {
+    align-items: start;
+}
+
+.contact-field:has(textarea) > span {
+    padding-top: 12px;
 }
 
 .contact-field-warning {
+    grid-column: 2;
     margin: 0;
     color: #b42318;
     font-size: 0.82rem;
+}
+
+/* Feedback and the Send button line up under the boxes, not the labels. */
+.contact-form > .contact-feedback,
+.contact-form > .contact-submit {
+    margin-left: calc(var(--contact-label-width) + var(--contact-label-gap));
 }
 
 .contact-field span {
@@ -474,6 +401,9 @@ button {
 
 .contact-submit {
     justify-self: start;
+    min-height: 44px;
+    padding: 10px 18px;
+    font-size: var(--fs-button);
 }
 
 .contact-feedback {
@@ -509,7 +439,10 @@ button {
     border-radius: 999px;
     padding: 12px 18px;
     cursor: pointer;
-    transition: transform 160ms ease, opacity 160ms ease, background-color 160ms ease;
+    transition:
+        transform 160ms ease,
+        opacity 160ms ease,
+        background-color 160ms ease;
     color: #ffffff;
     background: linear-gradient(135deg, var(--accent) 0%, var(--accent-strong) 100%);
     font-weight: 700;
@@ -784,6 +717,61 @@ button {
     text-underline-offset: 2px;
 }
 
+/* Thumbs up/down at the bottom right of a finished answer: small and muted so
+   they don't compete with the text. */
+.chat-feedback {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 2px;
+    margin: 1px -8px 1px 0;
+}
+
+.chat-feedback-button {
+    display: inline-flex;
+    padding: 3px;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--cb-muted);
+    line-height: 0;
+    cursor: pointer;
+}
+
+.chat-feedback-button:hover:not(:disabled) {
+    background: var(--cb-surface-hover);
+    color: var(--cb-text);
+}
+
+.chat-feedback-button:focus-visible {
+    outline: 2px solid var(--cb-accent);
+    outline-offset: 1px;
+}
+
+.chat-feedback-button:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.chat-feedback-button.is-selected {
+    color: var(--cb-accent-strong);
+    opacity: 1;
+}
+
+.chat-feedback-thanks {
+    margin-right: 4px;
+    font-size: 0.72rem;
+    color: var(--cb-muted);
+}
+
+/* One quiet line under the question box. */
+.chatbot-privacy-note {
+    margin-block: -3px 0;
+    font-size: 0.72rem;
+    line-height: 1.2;
+    color: var(--cb-muted);
+    text-align: center;
+}
+
 /* Question box and Send side by side (Send on the right, same height as the
    box) so the form takes one row instead of two. */
 .chatbot-form {
@@ -955,7 +943,6 @@ button {
         box-shadow: var(--cb-shadow);
         cursor: pointer;
     }
-
 }
 
 @media (max-width: 640px) {
@@ -967,20 +954,477 @@ button {
         flex-direction: column;
         gap: 8px;
     }
+}
+/* ---------------------------------------------------------------------------
+   Home page (src/pages/HomePage.tsx + components/home/*). Everything is scoped
+   under .home so other pages are unaffected. Mobile first: base rules target
+   small screens; the min-width queries at the end add the wider layouts.
+   Uses the site palette (--accent*, --text, --muted, --neutral-*).
+   --------------------------------------------------------------------------- */
 
-    .skills-grid {
-        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+.home {
+    display: grid;
+    gap: 28px;
+    text-align: left;
+}
+
+/* Hero */
+.home-hero {
+    display: grid;
+}
+
+.home-value {
+    margin: 12px 0 0;
+    font-size: 1.05rem;
+    line-height: 1.55;
+}
+
+.home-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.home-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--accent-soft);
+    font-weight: 600;
+    font-size: var(--fs-button);
+    color: var(--text);
+    background: transparent;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 160ms ease;
+}
+
+/* Same colours as the "Ask my AI assistant" invite: light-blue fill, soft
+   border, dark-teal text; the border darkens on hover. */
+.home-button:hover {
+    border-color: var(--accent);
+}
+
+/* e.g. the contact form's Send button before all fields are filled. */
+.home-button:disabled,
+.home-button:disabled:hover {
+    opacity: 0.55;
+    cursor: not-allowed;
+    border-color: var(--accent-soft);
+}
+
+.home-button-secondary {
+    border-color: var(--accent-soft);
+    background: var(--accent-soft-bg);
+    color: var(--accent-strong);
+}
+
+/* Placeholder buttons (dev only, e.g. "Email (To do)"): button colours with a
+   dashed border so they still stand out as unfinished. */
+.home-button.home-todo {
+    padding: 10px 18px;
+    border: 1px dashed var(--accent);
+    border-radius: 999px;
+    background: var(--accent-soft-bg);
+    color: var(--accent-strong);
+}
+
+.home-social {
+    display: inline-flex;
+    gap: 6px;
+}
+
+.home-social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    color: var(--accent-strong);
+}
+
+.home-social-link:hover {
+    background: var(--accent-soft-bg);
+}
+
+/* Chatbot invitation */
+.home-chat-invite {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid var(--accent-soft);
+    border-radius: 12px;
+    background: var(--accent-soft-bg);
+    color: var(--accent-strong);
+    font-weight: 700;
+    line-height: 1.45;
+    text-align: left;
+    cursor: pointer;
+}
+
+.home-chat-invite:hover {
+    border-color: var(--accent);
+}
+
+/* Highlights strip */
+.home-highlights-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.home-highlight {
+    flex: 1 1 100%;
+    display: grid;
+    /* Keep value and label together at the top when a tile is stretched to
+       match a taller neighbour. */
+    align-content: start;
+    gap: 2px;
+    padding: 12px 14px;
+    border: 1px solid var(--neutral-border);
+    border-radius: 12px;
+    background: var(--neutral-bg);
+}
+
+.home-highlight-value {
+    color: var(--accent-strong);
+    font-weight: 700;
+    font-size: 1.05rem;
+}
+
+.home-highlight-label {
+    color: var(--muted);
+    font-size: 0.88rem;
+    line-height: 1.4;
+}
+
+/* Sections and cards */
+.home-section {
+    display: grid;
+    gap: 14px;
+}
+
+.home-card-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+}
+
+.home-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid var(--neutral-border);
+    border-radius: 12px;
+    background: var(--neutral-bg);
+}
+
+/* Card titles and text: the same on Home, Experience and Projects. All content
+   cards (highlights, capability, project, experience and education cards) use
+   the grey --neutral-bg; call-to-action boxes and the contact form stay white. */
+.home-card-title,
+.xp-role,
+.pj-title {
+    margin: 0;
+    color: var(--text);
+    font-size: var(--fs-card-title);
+    line-height: 1.3;
+}
+
+.home-card-text,
+.xp-bullets,
+.pj-outcome {
+    color: var(--muted);
+    font-size: var(--fs-card-body);
+    line-height: var(--lh-body);
+}
+
+.home-card-text,
+.pj-outcome {
+    margin: 0;
+}
+
+/* Secondary lines (company · location, project context, years). */
+.xp-company,
+.pj-context,
+.xp-years {
+    font-size: var(--fs-meta);
+}
+
+.home-project-metric {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.home-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.home-tag {
+    padding: 3px 10px;
+    border: 1px solid var(--accent-soft);
+    border-radius: 999px;
+    background: var(--accent-soft-bg);
+    font-size: 0.8rem;
+}
+
+/* Tech-stack tags inside project cards (Home featured projects and the
+   Projects page) share the card's grey background instead of light blue. */
+.home-project .home-tag,
+.pj-card .home-tag {
+    background: var(--neutral-bg);
+}
+
+.home-project-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-top: auto;
+    padding-top: 4px;
+}
+
+.home-project-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 0.92rem;
+}
+
+.home-project-link:hover {
+    text-decoration: underline;
+}
+
+/* Development-only placeholder marker (hidden in production builds). */
+.home-todo {
+    padding: 0 4px;
+    border: 1px dashed #b7791f;
+    border-radius: 4px;
+    background: #fff4e5;
+    color: #7a4b00;
+    font-weight: 600;
+}
+
+/* Hiring call to action */
+.home-cta {
+    display: grid;
+    gap: 14px;
+    padding: 20px 16px;
+    /* Same fill and border as the "Ask my AI assistant" invite. */
+    border: 1px solid var(--accent-soft);
+    border-radius: 16px;
+    background: var(--accent-soft-bg);
+}
+
+.home-cta-heading {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.3;
+}
+
+.home-cta-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+/* 640px+: highlights and cards go side by side where they fit. */
+@media (min-width: 640px) {
+    .home-highlight {
+        flex: 1 1 180px;
     }
 
-    .projects-grid {
-        grid-template-columns: 1fr;
+    .home-card-grid {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     }
 
-    .header-content h1 {
-        font-size: 2rem;
+    .home-cta {
+        padding: 24px;
+    }
+}
+
+/* ---------------------------------------------------------------------------
+   Experience page (pages/ExperiencePage.tsx, components/experience/*) and
+   Projects page (pages/ProjectsPage.tsx, components/projects/*). Reuse the
+   Home card, tag, button and CTA styles; left-aligned and mobile first.
+   --------------------------------------------------------------------------- */
+
+.experience-page,
+.projects-page {
+    display: grid;
+    gap: 28px;
+    text-align: left;
+}
+
+.xp-section {
+    display: grid;
+    gap: 12px;
+    scroll-margin-top: 16px;
+}
+
+.xp-entry {
+    padding: 14px 16px;
+    border: 1px solid var(--neutral-border);
+    border-radius: 12px;
+    background: var(--neutral-bg);
+}
+
+.xp-entry-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 12px;
+}
+
+.xp-role-compact {
+    font-size: 1rem;
+}
+
+.xp-years {
+    color: var(--accent-strong);
+    white-space: nowrap;
+}
+
+.xp-company {
+    margin: 2px 0 0;
+    color: var(--muted);
+    line-height: 1.45;
+}
+
+.xp-bullets {
+    margin: 8px 0 0;
+    padding-left: 20px;
+}
+
+.xp-bullets li + li {
+    margin-top: 6px;
+}
+
+.xp-honors {
+    margin-top: 0;
+    color: var(--text);
+}
+
+.xp-earlier {
+    display: grid;
+    gap: 8px;
+    margin-top: 4px;
+}
+
+.xp-earlier-heading {
+    margin: 0;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.xp-entry-compact {
+    display: grid;
+    gap: 12px;
+}
+
+.xp-skill-groups {
+    display: grid;
+    gap: 14px;
+}
+
+.xp-skill-group-name {
+    margin: 0 0 6px;
+    color: var(--accent-strong);
+    font-size: 0.98rem;
+}
+
+/* Projects page */
+.pj-intro {
+    margin: 0;
+    color: var(--muted);
+    font-size: var(--fs-body);
+    line-height: var(--lh-body);
+}
+
+.pj-list {
+    display: grid;
+    gap: 14px;
+}
+
+.pj-card {
+    scroll-margin-top: 16px;
+}
+
+.pj-context {
+    margin: 0;
+    color: var(--muted);
+}
+
+.pj-link-button {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+
+@media (min-width: 640px) {
+    .xp-entry {
+        padding: 16px 20px;
     }
 
-    .section-header h2 {
-        font-size: 1.4rem;
+    .pj-card {
+        padding: 18px 22px;
     }
+}
+
+/* Contact form on narrow phones: tighter padding and label column; below
+   340px, stack each label above its box so the boxes don't get cramped. */
+@media (max-width: 640px) {
+    .contact-form {
+        --contact-label-width: 62px;
+        --contact-label-gap: 10px;
+        padding: 16px;
+    }
+}
+
+@media (max-width: 340px) {
+    .contact-field {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .contact-field-warning {
+        grid-column: 1;
+    }
+
+    .contact-field:has(textarea) > span {
+        padding-top: 0;
+    }
+
+    .contact-form > .contact-feedback,
+    .contact-form > .contact-submit {
+        margin-left: 0;
+    }
+}
+
+/* Secondary text inside the grey cards uses the darker grey for contrast. */
+.home-card .home-card-text,
+.home-card .pj-outcome,
+.home-card .pj-context,
+.home-card .xp-bullets,
+.xp-entry .xp-bullets,
+.xp-entry .xp-company,
+.home-highlight-label {
+    color: var(--muted-on-card);
 }

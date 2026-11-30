@@ -1,30 +1,57 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 
-import { ApiError, pingBackend, sendChatMessage } from '../services/api'
+import { ApiError, ChatStreamError, pingBackend, sendFeedback, streamChatMessage } from '../services/api'
 import { FormattedMessage } from './FormattedMessage'
 import { logError } from '../services/logger'
-import type { ChatMessage } from '../types/portfolio'
+import type { ChatMessage, ChatSource, FeedbackRating } from '../types/portfolio'
 
 const SUGGESTED_PROMPTS = [
-    'Are you available for freelance work?',
+    'Are you looking for a new full-time role?',
     'What AI projects have you built?',
     'Tell me about your experience with RAG and chatbots.',
 ]
 
-const GREETING_MESSAGE: ChatMessage = {
+/** A message as shown in the chat window. ``kind`` separates real answers
+ *  (which can be rated and are sent back as history) from the greeting and
+ *  error notices (which are neither). */
+export type DisplayMessage = ChatMessage & {
+    id: number
+    kind: 'greeting' | 'question' | 'answer' | 'error'
+    /** For answers: the question it answers, sent along with a rating. */
+    question?: string
+    source?: ChatSource
+    requestId?: string
+    feedback?: FeedbackRating
+}
+
+const GREETING_MESSAGE: DisplayMessage = {
+    id: 0,
+    kind: 'greeting',
     role: 'assistant',
-    content:
-        "Hi! I'm Ganesh's AI assistant. Ask me anything about his experience, projects, skills, or education!",
+    content: "Hi! I'm Ganesh's AI assistant. Ask me anything about his experience, projects, skills, or education!",
 }
 
 /** Earlier messages sent with each question (matches the backend, which uses 10). */
 export const MAX_HISTORY_MESSAGES = 10
 
-/** Recent conversation to send as context: skips the canned greeting and
- *  keeps only the last MAX_HISTORY_MESSAGES, so long chats never hit the
- *  backend's history limit and don't waste tokens. */
-export function buildHistory(messages: ChatMessage[]): ChatMessage[] {
-    return messages.filter((message) => message !== GREETING_MESSAGE).slice(-MAX_HISTORY_MESSAGES)
+/** Shown under the chat form. */
+export const PRIVACY_NOTE = "AI answers can be wrong. Please don't share personal data."
+
+/** Answers from these sources are fixed notices, so they get no rating buttons. */
+const UNRATED_SOURCES: ReadonlySet<ChatSource> = new Set(['guard', 'fallback'])
+
+/** Recent conversation to send as context: only questions and answers (no
+ *  greeting or error notices), at most MAX_HISTORY_MESSAGES, so long chats
+ *  never hit the backend's history limit and don't waste tokens. */
+export function buildHistory(messages: DisplayMessage[]): ChatMessage[] {
+    return messages
+        .filter((message) => message.kind === 'question' || message.kind === 'answer')
+        .slice(-MAX_HISTORY_MESSAGES)
+        .map(({ role, content }) => ({ role, content }))
+}
+
+function canRate(message: DisplayMessage): boolean {
+    return message.kind === 'answer' && Boolean(message.requestId) && !UNRATED_SOURCES.has(message.source ?? 'llm')
 }
 
 type BackendStatus = 'checking' | 'online' | 'degraded' | 'offline'
@@ -33,6 +60,51 @@ const MOBILE_BREAKPOINT_QUERY = '(max-width: 1024px)'
 
 /** Desktop: the chat starts minimized and opens itself this long after load. */
 export const AUTO_OPEN_DELAY_MS = 500
+
+function ThumbIcon({ direction }: { direction: 'up' | 'down' }) {
+    // Material Design "thumb up" / "thumb down" glyphs.
+    const path =
+        direction === 'up'
+            ? 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z'
+            : 'M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z'
+    return (
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true">
+            <path d={path} />
+        </svg>
+    )
+}
+
+type AnswerFeedbackProps = {
+    feedback?: FeedbackRating
+    onRate: (rating: FeedbackRating) => void
+}
+
+/** Thumbs up/down under an answer; after a vote both lock and a thank-you shows. */
+function AnswerFeedback({ feedback, onRate }: AnswerFeedbackProps) {
+    const options: Array<{ rating: FeedbackRating; label: string }> = [
+        { rating: 'up', label: 'Helpful' },
+        { rating: 'down', label: 'Not helpful' },
+    ]
+    return (
+        <div className="chat-feedback">
+            {feedback ? <span className="chat-feedback-thanks">Thanks for the feedback</span> : null}
+            {options.map(({ rating, label }) => (
+                <button
+                    key={rating}
+                    type="button"
+                    className={`chat-feedback-button${feedback === rating ? ' is-selected' : ''}`}
+                    aria-label={label}
+                    aria-pressed={feedback === rating}
+                    title={label}
+                    disabled={Boolean(feedback)}
+                    onClick={() => onRate(rating)}
+                >
+                    <ThumbIcon direction={rating} />
+                </button>
+            ))}
+        </div>
+    )
+}
 
 function describeChatError(error: unknown): string {
     return error instanceof Error ? error.message : 'The chatbot is unavailable right now. Please try again.'
@@ -59,8 +131,13 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
     // because the open chat is a full-screen takeover there.
     const [isMinimized, setIsMinimized] = useState(true)
     const [backendStatus, setBackendStatus] = useState<BackendStatus>('checking')
-    const [messages, setMessages] = useState<ChatMessage[]>([GREETING_MESSAGE])
+    const [messages, setMessages] = useState<DisplayMessage[]>([GREETING_MESSAGE])
+    // The answer currently being streamed in (no rating buttons until it ends).
+    const [streamingId, setStreamingId] = useState<number | null>(null)
     const messagesEndRef = useRef<HTMLDivElement | null>(null)
+    const nextIdRef = useRef(1)
+
+    const nextId = () => nextIdRef.current++
 
     const canSend = useMemo(() => input.trim().length > 0 && !isLoading, [input, isLoading])
 
@@ -93,29 +170,88 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
             return
         }
 
-        const nextMessages: ChatMessage[] = [...messages, { role: 'user', content: trimmed }]
+        const history = buildHistory(messages)
+        const answerId = nextId()
+        let answerText = ''
+        let started = false
+        const updateAnswer = (changes: Partial<DisplayMessage>) =>
+            setMessages((current) =>
+                current.map((message) => (message.id === answerId ? { ...message, ...changes } : message)),
+            )
 
-        setMessages(nextMessages)
+        setMessages((current) => [...current, { id: nextId(), kind: 'question', role: 'user', content: trimmed }])
         setInput('')
         setIsLoading(true)
 
         try {
-            const response = await sendChatMessage(trimmed, buildHistory(messages))
-            setMessages((current) => [...current, { role: 'assistant', content: response.answer }])
-            setBackendStatus('online')
+            const result = await streamChatMessage(trimmed, history, (text) => {
+                answerText += text
+                if (started) {
+                    updateAnswer({ content: answerText })
+                    return
+                }
+                // First piece: the answer bubble replaces "Thinking...".
+                started = true
+                setStreamingId(answerId)
+                setMessages((current) => [
+                    ...current,
+                    { id: answerId, kind: 'answer', role: 'assistant', content: answerText, question: trimmed },
+                ])
+            })
+            if (started) {
+                updateAnswer({ source: result.source, requestId: result.requestId })
+            } else {
+                setMessages((current) => [
+                    ...current,
+                    {
+                        id: answerId,
+                        kind: 'answer',
+                        role: 'assistant',
+                        content: result.answer || 'I could not generate a response. Please try again.',
+                        question: trimmed,
+                        source: result.source,
+                        requestId: result.requestId,
+                    },
+                ])
+            }
+            // A fallback answer means the AI is off or over its daily limit.
+            setBackendStatus(result.source === 'fallback' ? 'degraded' : 'online')
         } catch (error) {
             logError('Chat request failed', error)
-            setMessages((current) => [
-                ...current,
-                { role: 'assistant', content: describeChatError(error) },
-            ])
-            // Being rate-limited means the backend is up, so don't show Offline.
-            if (!(error instanceof ApiError && error.status === 429)) {
+            if (started) {
+                // Keep what already arrived and say it is incomplete.
+                updateAnswer({ kind: 'error', content: `${answerText}\n\n(${describeChatError(error)})` })
+            } else {
+                setMessages((current) => [
+                    ...current,
+                    { id: answerId, kind: 'error', role: 'assistant', content: describeChatError(error) },
+                ])
+            }
+            // Rate-limited or cut off mid-answer both mean the backend is up,
+            // so only a failure to reach it shows Offline.
+            const backendReachable =
+                (error instanceof ApiError && error.status === 429) || error instanceof ChatStreamError
+            if (!backendReachable) {
                 setBackendStatus('offline')
             }
         } finally {
             setIsLoading(false)
+            setStreamingId(null)
         }
+    }
+
+    const handleFeedback = (message: DisplayMessage, rating: FeedbackRating) => {
+        if (!message.requestId || message.feedback) {
+            return
+        }
+        setMessages((current) => current.map((item) => (item.id === message.id ? { ...item, feedback: rating } : item)))
+        sendFeedback({
+            request_id: message.requestId,
+            rating,
+            source: message.source,
+            question: message.question ?? '',
+            answer: message.content,
+        }).catch((error: unknown) => logError('Feedback request failed', error))
     }
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -164,7 +300,10 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
 
     return (
         <div className={shellClassName}>
-            <section className={`chatbot-panel${isMinimized ? ' chatbot-panel-minimized' : ''}`} aria-label="Portfolio chatbot">
+            <section
+                className={`chatbot-panel${isMinimized ? ' chatbot-panel-minimized' : ''}`}
+                aria-label="Portfolio chatbot"
+            >
                 {isMinimized ? (
                     <button type="button" className="chatbot-fab" aria-label="Open chatbot" onClick={handleMaximize}>
                         <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
@@ -219,12 +358,24 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
                 {!isMinimized ? (
                     <>
                         <div className="chatbot-messages" aria-live="polite">
-                            {messages.map((message, index) => (
-                                <div key={`${message.role}-${index}-${message.content.slice(0, 12)}`} className={`chat-bubble ${message.role}`}>
-                                    {message.role === 'assistant' ? <FormattedMessage text={message.content} /> : message.content}
+                            {messages.map((message) => (
+                                <div key={message.id} className={`chat-bubble ${message.role}`}>
+                                    {message.role === 'assistant' ? (
+                                        <FormattedMessage text={message.content} />
+                                    ) : (
+                                        message.content
+                                    )}
+                                    {canRate(message) && message.id !== streamingId ? (
+                                        <AnswerFeedback
+                                            feedback={message.feedback}
+                                            onRate={(rating) => handleFeedback(message, rating)}
+                                        />
+                                    ) : null}
                                 </div>
                             ))}
-                            {isLoading ? <div className="chat-bubble assistant">Thinking...</div> : null}
+                            {isLoading && streamingId === null ? (
+                                <div className="chat-bubble assistant">Thinking...</div>
+                            ) : null}
                             <div ref={messagesEndRef} />
                         </div>
 
@@ -263,6 +414,7 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
                                 Send
                             </button>
                         </form>
+                        <p className="chatbot-privacy-note">{PRIVACY_NOTE}</p>
                     </>
                 ) : null}
             </section>

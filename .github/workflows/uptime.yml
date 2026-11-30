@@ -1,0 +1,36 @@
+# Uptime monitor: checks the live site and backend every 10 minutes.
+# - If either is down, the run fails and GitHub emails you (Settings ->
+#   Notifications -> Actions).
+# - The regular request also keeps the free Render backend awake, so visitors
+#   don't hit a 30-60 s cold start.
+# Note: GitHub pauses scheduled workflows after 60 days without repo activity;
+# re-enable it from the Actions tab if that happens.
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Backend health
+        run: |
+          # Allow for a cold start: retry for up to ~2 minutes.
+          for attempt in 1 2 3 4 5 6; do
+            body=$(curl -fsS --max-time 30 https://pfweb-backend.onrender.com/api/health) && break
+            echo "attempt $attempt failed, retrying"; sleep 15
+          done
+          echo "$body"
+          echo "$body" | grep -q '"status":"ok"' || { echo "::error::Backend health is not ok"; exit 1; }
+
+      - name: Website
+        run: |
+          curl -fsS --max-time 30 -o page.html https://ganeshr.vercel.app/
+          grep -q "Ganesh R" page.html || { echo "::error::Website did not return the expected page"; exit 1; }
