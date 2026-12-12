@@ -29,13 +29,38 @@ services:
       # Kill switch: set to "false" in the dashboard to stop all model calls.
       - key: CHAT_ENABLED
         value: "true"
-      # Daily cap on model tokens (in memory: resets when the service restarts).
+      # Daily cap on model tokens (persisted in Redis when REDIS_URL is set).
       - key: CHAT_DAILY_TOKEN_BUDGET
         value: "300000"
       - key: FEEDBACK_RATE_LIMIT
         value: "20"
       - key: CHAT_RATE_LIMIT
         value: "10"
+      # RAG: off until the Qdrant index is live and the frontend shows sources.
+      # With it off (or Qdrant unreachable) the chat uses the full knowledge text.
+      - key: RAG_ENABLED
+        value: "false"
+      # Upstash Redis TCP URL (rediss://...): keeps the token budget and rate
+      # limits across restarts. Empty = in memory, as before.
+      - key: REDIS_URL
+        sync: false
+      # Langfuse tracing (empty keys = off). Host must match the project's region.
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_HOST
+        value: https://us.cloud.langfuse.com
+      # Per-visitor rate limits behind Render's proxy: set to the hop count from
+      # the "Client IP setup check" log line (see DOCUMENTATION.md, section 9).
+      # 0 = use the TCP peer (may be Render's proxy, so visitors share limits).
+      - key: TRUSTED_PROXY_HOPS
+        value: "0"
+      - key: QDRANT_URL
+        sync: false
+      # Use a read-only Qdrant key here; the read-write key is only for ingestion.
+      - key: QDRANT_API_KEY
+        sync: false
       # Render's free plan blocks outbound SMTP, so email goes via Resend's
       # HTTPS API. CONTACT_EMAIL_TO must be the Resend account's own email
       # while CONTACT_EMAIL_FROM is the shared onboarding@resend.dev sender.

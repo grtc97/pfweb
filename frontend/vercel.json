@@ -1,4 +1,4 @@
 {
     "cleanUrls": true,
-    "rewrites": [{ "source": "/(.*)", "destination": "/app-shell.html" }]
+    "rewrites": [{ "source": "/(.*)", "destination": "/app-shell" }]
 }

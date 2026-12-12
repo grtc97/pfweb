@@ -105,3 +105,17 @@ describe('parseMessage', () => {
         ])
     })
 })
+
+describe('citations', () => {
+    it('turns [n] into citation segments but leaves [label](url) links alone', () => {
+        expect(parseInline('Built Wakau [1][3].')).toEqual([
+            { text: 'Built Wakau ', bold: false },
+            { text: '[1]', bold: false, citation: 1 },
+            { text: '[3]', bold: false, citation: 3 },
+            { text: '.', bold: false },
+        ])
+        expect(parseInline('[1](https://example.com)')).toEqual([
+            { text: '1', bold: false, href: 'https://example.com/' },
+        ])
+    })
+})

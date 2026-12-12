@@ -1,5 +1,5 @@
 {
-    "_note": "Fixed answers for the chatbot's suggested-question chips, served without calling the model. Each 'question' must match a chip in frontend/src/components/ChatbotWidget.tsx (SUGGESTED_PROMPTS). Write answers from chatcontent.md facts only.",
+    "_note": "Fixed answers for the chatbot's suggested-question chips, served without calling the model. Each 'question' must match a chip in frontend/src/components/ChatbotWidget.tsx (SUGGESTED_PROMPTS). Write answers from facts in app/content/knowledge/ only.",
     "answers": [
         {
             "question": "Are you looking for a new full-time role?",

@@ -470,6 +470,12 @@ button {
     height: 100%;
     display: grid;
     grid-template-rows: auto 1fr auto;
+    /* One column that never grows past the window. Without the 0 minimum the
+       column takes the title bar's full one-line width, so with a wide
+       fallback font (e.g. DejaVu Sans on Linux) the header, messages and
+       form spill past the right edge and clip the Send button. Capped, the
+       title shrinks with an ellipsis instead (see .chatbot-title-button). */
+    grid-template-columns: minmax(0, 1fr);
     /* Vertical spacing is deliberately tight throughout the chat window so
        more of the conversation fits without scrolling. */
     gap: 6px;
@@ -715,6 +721,92 @@ button {
     font-weight: 600;
     text-decoration: underline;
     text-underline-offset: 2px;
+}
+
+/* RAG citations: "[1]" in an answer becomes a small numbered badge linking to
+   the cited page. Uses the chat palette, like the suggested-question chips. */
+.chat-cite {
+    margin-left: 1px;
+    font-size: 0.68em;
+    line-height: 0;
+    vertical-align: super;
+}
+
+.chat-bubble .chat-cite a {
+    display: inline-block;
+    min-width: 1.45em;
+    padding: 0.1em 0.3em;
+    border: 1px solid var(--cb-border);
+    border-radius: 999px;
+    background: var(--cb-bg);
+    color: var(--cb-text);
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+}
+
+.chat-bubble .chat-cite a:hover,
+.chat-bubble .chat-cite a:focus-visible {
+    border-color: var(--cb-accent);
+    background: var(--cb-surface-hover);
+    outline: none;
+}
+
+/* "Sources" row under a finished RAG answer: only the pages it cites. */
+.chat-sources {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 4px;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px dashed var(--cb-border);
+}
+
+.chat-sources-label {
+    margin-right: 2px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--cb-muted);
+}
+
+.chat-bubble .chat-source-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 8px 1px 3px;
+    border: 1px solid var(--cb-border);
+    border-radius: 999px;
+    color: var(--cb-muted);
+    font-size: 0.74rem;
+    font-weight: 500;
+    line-height: 1.3;
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.chat-bubble .chat-source-chip:hover,
+.chat-bubble .chat-source-chip:focus-visible {
+    border-color: var(--cb-accent);
+    background: var(--cb-surface-hover);
+    color: var(--cb-text);
+    outline: none;
+}
+
+.chat-source-number {
+    display: inline-grid;
+    place-items: center;
+    min-width: 1.35em;
+    height: 1.35em;
+    border-radius: 999px;
+    background: var(--cb-bg);
+    color: var(--cb-text);
+    font-size: 0.68rem;
+    font-weight: 700;
 }
 
 /* Thumbs up/down at the bottom right of a finished answer: small and muted so

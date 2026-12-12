@@ -1,12 +1,13 @@
 /**
  * Tiny, dependency-free parser for the light Markdown the chatbot model tends
  * to produce: paragraphs, line breaks, numbered/bulleted lists, "###" headings
- * **bold** and [links](https://…). It returns plain data (no HTML strings), so rendering can never
+ * **bold**, [links](https://…) and [1]-style source citations. It returns plain data (no HTML strings), so rendering can never
  * inject markup — see components/FormattedMessage.tsx.
  */
 
-/** `href` is set only for safe http(s) links (see safeHref). */
-export type InlineSegment = { text: string; bold: boolean; href?: string }
+/** `href` is set only for safe http(s) links (see safeHref); `citation` is the
+ *  source number of a "[n]" marker. */
+export type InlineSegment = { text: string; bold: boolean; href?: string; citation?: number }
 
 export type MessageBlock =
     | { type: 'paragraph'; lines: InlineSegment[][] }
@@ -16,8 +17,8 @@ export type MessageBlock =
 const ORDERED_ITEM = /^\s*\d+[.)]\s+(.*)$/
 const BULLET_ITEM = /^\s*[-*•]\s+(.*)$/
 const HEADING = /^\s*#{1,6}\s+(.*)$/
-// **bold**  |  [label](url)  |  bare https://… or www.… address
-const INLINE = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|((?:https?:\/\/|www\.)[^\s<>()]+)/g
+// **bold**  |  [label](url)  |  bare https://… or www.… address  |  [n] citation
+const INLINE = /\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|((?:https?:\/\/|www\.)[^\s<>()]+)|\[(\d{1,2})\]/g
 // Sentence punctuation right after a bare URL isn't part of it.
 const TRAILING_PUNCTUATION = /[.,;:!?'"]+$/
 
@@ -47,6 +48,8 @@ export function parseInline(line: string): InlineSegment[] {
         }
         if (match[1] !== undefined) {
             segments.push({ text: match[1], bold: true })
+        } else if (match[5] !== undefined) {
+            segments.push({ text: match[0], bold: false, citation: Number(match[5]) })
         } else if (match[4] !== undefined) {
             const url = match[4].replace(TRAILING_PUNCTUATION, '')
             const href = safeHref(url)

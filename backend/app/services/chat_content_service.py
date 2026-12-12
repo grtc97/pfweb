@@ -1,38 +1,36 @@
-"""Loads the markdown file the chatbot answers from."""
+"""Loads the knowledge folder the chatbot answers from (CHAT_CONTENT_DIR)."""
 
 import logging
 from pathlib import Path
 
 from app.core.config import BACKEND_ROOT, settings
+from app.rag.documents import KnowledgeDocument, assemble_full_text, find_document_files, load_documents
 
 logger = logging.getLogger("webpf")
 
 
-def _resolve_content_path() -> Path:
-    """Resolve CHAT_CONTENT_PATH, treating relative paths as backend-relative."""
-    configured = Path(settings.chat_content_path)
+def resolve_content_dir() -> Path:
+    """Resolve CHAT_CONTENT_DIR, treating relative paths as backend-relative."""
+    configured = Path(settings.chat_content_dir)
     if configured.is_absolute():
         return configured
     return BACKEND_ROOT / configured
 
 
+def load_knowledge_documents() -> list[KnowledgeDocument]:
+    """Every valid knowledge document, in reading order (bad files are skipped)."""
+    return load_documents(resolve_content_dir())
+
+
 def load_chat_content() -> str:
-    """Return the chatbot knowledge file's text, or "" if it is missing/unreadable.
+    """Return all knowledge documents as one markdown text, or "" if there are none.
 
     Falling back to "" keeps the chatbot running (it will say it lacks the
     information) instead of failing every request.
     """
-    content_path = _resolve_content_path()
-    if not content_path.exists():
-        logger.warning("Chat content file not found at %s", content_path)
-        return ""
-    try:
-        return content_path.read_text(encoding="utf-8").strip()
-    except (OSError, UnicodeDecodeError):
-        logger.exception("Could not read chat content file at %s", content_path)
-        return ""
+    return assemble_full_text(load_knowledge_documents())
 
 
 def chat_content_exists() -> bool:
-    """True when the chatbot knowledge file is present on disk."""
-    return _resolve_content_path().exists()
+    """True when the knowledge folder holds at least one markdown file."""
+    return bool(find_document_files(resolve_content_dir()))

@@ -1,22 +1,57 @@
-"""Checks on the chatbot's knowledge file (backend/app/content/chatcontent.md).
+"""Checks on the chatbot's real knowledge folder (backend/app/content/knowledge/).
 
-The chatbot's content is deliberately independent of the website's content
-(frontend/public/content/websitecontent.md): either can be edited without
-affecting the other.
+The chatbot's content is deliberately independent of the website's content:
+either can be edited without affecting the other.
 """
 
+import re
+
 from app.core.config import BACKEND_ROOT, settings
+from app.rag.documents import find_document_files
+from app.services.chat_content_service import load_chat_content, load_knowledge_documents, resolve_content_dir
 
-CHAT_CONTENT = (BACKEND_ROOT / settings.chat_content_path).read_text(encoding="utf-8")
-WEBSITE_CONTENT_PATH = BACKEND_ROOT.parent / "frontend" / "public" / "content" / "websitecontent.md"
+CHAT_CONTENT = load_chat_content()
+DOCUMENTS = load_knowledge_documents()
+PROJECTS_SOURCE = BACKEND_ROOT.parent / "frontend" / "src" / "content" / "projects.ts"
+# Site pages and on-page anchors a document's url may point to.
+SITE_PAGES = {"/", "/experience", "/projects", "/contact"}
+EXPERIENCE_ANCHORS = {"experience", "skills", "education", "honors"}
 
 
-def test_chatbot_reads_its_own_file_not_the_website_content() -> None:
-    chat_path = (BACKEND_ROOT / settings.chat_content_path).resolve()
+def test_chatbot_reads_its_own_folder_not_the_website_content() -> None:
+    content_dir = resolve_content_dir().resolve()
 
-    assert chat_path.name == "chatcontent.md"
-    assert chat_path.parent == (BACKEND_ROOT / "app" / "content").resolve()
-    assert chat_path != WEBSITE_CONTENT_PATH.resolve()
+    assert settings.chat_content_dir == "app/content/knowledge"
+    assert content_dir == (BACKEND_ROOT / "app" / "content" / "knowledge").resolve()
+
+
+def test_every_knowledge_file_loads() -> None:
+    # A file that fails to parse is skipped at runtime; here it must fail loudly.
+    assert len(DOCUMENTS) == len(find_document_files(resolve_content_dir()))
+
+
+def test_document_ids_are_unique() -> None:
+    ids = [document.doc_id for document in DOCUMENTS]
+
+    assert len(ids) == len(set(ids))
+
+
+def test_every_document_links_to_a_real_page() -> None:
+    for document in DOCUMENTS:
+        page, _, anchor = document.url.partition("#")
+        assert page in SITE_PAGES, document.source_path
+        if page == "/experience":
+            assert anchor in EXPERIENCE_ANCHORS, document.source_path
+
+
+def test_project_links_match_project_cards_on_the_site() -> None:
+    if not PROJECTS_SOURCE.exists():
+        return  # frontend source not present (backend-only checkout)
+    card_ids = set(re.findall(r"^\s*id: '([a-z0-9-]+)'", PROJECTS_SOURCE.read_text(encoding="utf-8"), flags=re.M))
+    for document in DOCUMENTS:
+        if document.doc_type == "project":
+            assert document.url == f"/projects#{document.doc_id}"
+            assert document.doc_id in card_ids, document.source_path
 
 
 def test_chat_content_covers_the_full_time_job_search() -> None:

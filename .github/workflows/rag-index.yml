@@ -1,0 +1,102 @@
+# RAG index: builds, evaluates and releases the chatbot's Qdrant index.
+#
+# - On a push to main that changes the knowledge files, the eval cases or the
+#   RAG code: only new or edited chunks are embedded (OpenAI, a fraction of a
+#   cent), the new version must pass the retrieval eval, then the alias is
+#   switched. A failing run never touches the live index.
+# - Daily: usually "up to date" with no paid calls. The Qdrant read keeps the
+#   free cluster active (free clusters are suspended after 1 week unused), and
+#   if the cluster was ever deleted, this run rebuilds it from Git.
+# - Manual: Actions tab -> RAG index -> Run workflow (optionally with "force").
+#
+# Needs repository secrets OPENAI_API_KEY, QDRANT_URL and QDRANT_API_KEY
+# (a read-write Qdrant key). Until they exist the job skips with a notice.
+name: RAG index
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/app/content/knowledge/**"
+      - "backend/evals/**"
+      - "backend/app/rag/**"
+      - ".github/workflows/rag-index.yml"
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Build a new version even if nothing changed"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Never run two index builds at once; a newer one waits instead of cancelling.
+concurrency:
+  group: rag-index
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    name: Build, evaluate and release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      QDRANT_URL: ${{ secrets.QDRANT_URL }}
+      QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+      FASTEMBED_CACHE_DIR: /home/runner/.cache/fastembed
+      LOG_FORMAT: text
+    steps:
+      - name: Skip when secrets are missing
+        if: env.QDRANT_URL == '' || env.OPENAI_API_KEY == ''
+        working-directory: .
+        run: echo "::notice::RAG index skipped. Add OPENAI_API_KEY, QDRANT_URL and QDRANT_API_KEY as repository secrets."
+
+      - uses: actions/checkout@v4
+        if: env.QDRANT_URL != '' && env.OPENAI_API_KEY != ''
+
+      - uses: actions/setup-python@v5
+        if: env.QDRANT_URL != '' && env.OPENAI_API_KEY != ''
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Cache the BM25 model files
+        if: env.QDRANT_URL != '' && env.OPENAI_API_KEY != ''
+        uses: actions/cache@v4
+        with:
+          path: /home/runner/.cache/fastembed
+          key: fastembed-bm25-${{ hashFiles('requirements.txt') }}
+
+      - name: Install dependencies
+        if: env.QDRANT_URL != '' && env.OPENAI_API_KEY != ''
+        run: pip install -r ../requirements.txt
+
+      - name: Check knowledge files
+        if: env.QDRANT_URL != '' && env.OPENAI_API_KEY != ''
+        run: python -m app.rag.cli check-content
+
+      - name: Ingest (embed changes, eval gate, release)
+        if: env.QDRANT_URL != '' && env.OPENAI_API_KEY != ''
+        run: |
+          args=""
+          if [ "${{ inputs.force }}" = "true" ]; then args="--force"; fi
+          echo '{"status": "failed before a report was written"}' > ingest-report.json
+          set +e
+          python -m app.rag.cli ingest $args --report ingest-report.json
+          code=$?
+          set -e
+          {
+            echo "### RAG index"
+            echo '```json'
+            cat ingest-report.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit $code

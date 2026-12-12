@@ -6,26 +6,26 @@ from collections.abc import AsyncIterator
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
-from slowapi import Limiter
-from slowapi.util import get_remote_address
 
 from app.core.config import settings
 from app.core.errors import raise_bad_request
 from app.core.logging_config import request_id_var
-from app.schemas.chat import ChatRequest, ChatResponse
+from app.core.rate_limit import build_limiter
+from app.schemas.chat import ChatRequest, ChatResponse, SourceRef
 from app.services.openai_service import (
     INTERRUPTED_MESSAGE,
     ChatPlan,
     ChatStreamEvent,
     generate_chat_reply,
-    plan_chat,
+    prepare_chat,
     stream_chat_reply,
 )
 
 logger = logging.getLogger("webpf")
 router = APIRouter()
-# Shared per-IP rate limiter (also used by the contact and feedback routes).
-limiter = Limiter(key_func=get_remote_address)
+# Shared per-IP rate limiter (also used by the contact and feedback routes);
+# counters live in Redis when REDIS_URL is set, otherwise in memory.
+limiter = build_limiter(settings.redis_url)
 
 # Stop proxies (and browsers) from buffering or caching the event stream.
 STREAM_HEADERS = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
@@ -40,7 +40,11 @@ async def chat(request: Request, body: ChatRequest) -> ChatResponse:
     except ValueError as exc:
         raise_bad_request(exc)
 
-    return ChatResponse(answer=reply.answer, source=reply.source)
+    return ChatResponse(
+        answer=reply.answer,
+        source=reply.source,
+        sources=[SourceRef.model_validate(source.public()) for source in reply.sources],
+    )
 
 
 def format_sse(payload: dict[str, object]) -> str:
@@ -50,6 +54,8 @@ def format_sse(payload: dict[str, object]) -> str:
 
 def event_payload(event: ChatStreamEvent, request_id: str) -> dict[str, object]:
     """The JSON the browser receives for one stream event."""
+    if event.kind == "sources":
+        return {"type": "sources", "sources": [source.public() for source in event.sources]}
     if event.kind == "delta":
         return {"type": "delta", "text": event.text}
     if event.kind == "done":
@@ -72,13 +78,15 @@ async def sse_events(plan: ChatPlan, request_id: str) -> AsyncIterator[str]:
 async def chat_stream(request: Request, body: ChatRequest) -> StreamingResponse:
     """Answer a visitor question as a stream of server-sent events.
 
-    Events: ``{"type": "delta", "text"}`` pieces of the answer, then
+    Events: in RAG mode first ``{"type": "sources", "sources": [{number,
+    title, section, url}]}`` (what ``[n]`` in the answer refers to); then
+    ``{"type": "delta", "text"}`` pieces of the answer, then
     ``{"type": "done", "source", "request_id"}``, or ``{"type": "error",
     "message"}`` if it breaks off. Bad input is rejected with a normal 400
     before the stream starts.
     """
     try:
-        plan = plan_chat(body.message, body.history)
+        plan = await prepare_chat(body.message, body.history)
     except ValueError as exc:
         raise_bad_request(exc)
 

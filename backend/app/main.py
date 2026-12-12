@@ -1,6 +1,9 @@
 """FastAPI entry point: builds the app and wires up middleware, routes and error handlers."""
 
+import asyncio
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +17,7 @@ from app.api.routes.chat import router as chat_router
 from app.api.routes.contact import router as contact_router
 from app.api.routes.feedback import router as feedback_router
 from app.api.routes.health import router as health_router
+from app.core import tracing
 from app.core.config import settings
 from app.core.logging_config import (
     REQUEST_ID_HEADER,
@@ -21,6 +25,9 @@ from app.core.logging_config import (
     request_context_middleware,
     resolve_log_format,
 )
+from app.rag.retriever import get_retriever
+from app.services.budget_store import BudgetStore, redis_budget_store_from_url
+from app.services.usage_budget import token_budget
 
 configure_logging(resolve_log_format(settings.log_format, settings.environment), settings.log_level)
 logger = logging.getLogger("webpf")
@@ -65,9 +72,44 @@ def _register_routes(app: FastAPI) -> None:
         return {"message": "webpf backend is running"}
 
 
+# Startup must not hang on an unreachable Redis.
+REDIS_STARTUP_TIMEOUT_SECONDS = 3
+
+
+async def connect_budget_store() -> BudgetStore | None:
+    """With REDIS_URL set, persist the token budget there and load today's total."""
+    if not settings.redis_url:
+        return None
+    store = redis_budget_store_from_url(settings.redis_url)
+    token_budget.attach_store(store)
+    try:
+        await asyncio.wait_for(token_budget.load_from_store(), timeout=REDIS_STARTUP_TIMEOUT_SECONDS)
+    except TimeoutError:
+        logger.warning("Redis did not answer at startup; counting tokens in memory until it does")
+    return store
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Connect the token budget to Redis and (with RAG on) load the BM25 model in the background."""
+    store = await connect_budget_store()
+    if settings.rag_enabled:
+        retriever = get_retriever()
+        if retriever is not None:
+            asyncio.get_running_loop().run_in_executor(None, retriever.warm_up)
+        else:
+            logger.warning("RAG_ENABLED is true but QDRANT_URL is not set; answering from the full knowledge text")
+    yield
+    tracing.flush()  # send traces still queued in the background exporter
+    if store is not None:
+        await token_budget.flush()
+        token_budget.attach_store(None)
+        await store.close()
+
+
 def create_app() -> FastAPI:
     """Build and configure the FastAPI application."""
-    app = FastAPI(title=settings.app_name, version="1.0.0")
+    app = FastAPI(title=settings.app_name, version="1.0.0", lifespan=lifespan)
     app.state.limiter = limiter
 
     _register_error_handlers(app)
@@ -75,7 +117,13 @@ def create_app() -> FastAPI:
     _register_routes(app)
 
     logger.info(
-        "%s started (chat_mode=%s, contact_mode=%s)", settings.app_name, settings.chat_mode, settings.contact_mode
+        "%s started (chat_mode=%s, contact_mode=%s, rag_enabled=%s, redis=%s, tracing=%s)",
+        settings.app_name,
+        settings.chat_mode,
+        settings.contact_mode,
+        settings.rag_enabled,
+        "on" if settings.redis_url else "off",
+        "on" if tracing.is_configured() else "off",
     )
     return app
 

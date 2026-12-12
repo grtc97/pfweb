@@ -154,11 +154,36 @@ describe('api service', () => {
         const result = await streamChatMessage('hi', [], (text) => pieces.push(text))
 
         expect(pieces).toEqual(['Ganesh ', 'builds.'])
-        expect(result).toEqual({ answer: 'Ganesh builds.', source: 'llm', requestId: 'req-7' })
+        expect(result).toEqual({ answer: 'Ganesh builds.', source: 'llm', requestId: 'req-7', sources: [] })
         expect(globalThis.fetch).toHaveBeenCalledWith(
             expect.stringContaining('/api/chat/stream'),
             expect.objectContaining({ method: 'POST', body: JSON.stringify({ message: 'hi', history: [] }) }),
         )
+    })
+
+    it('passes on the sources event before the answer, keeping only safe on-site links', async () => {
+        const sources = [
+            { number: 1, title: 'JetSynthesys', section: 'Experience', url: '/experience#experience' },
+            { number: 2, title: 'Evil', section: 'X', url: 'javascript:alert(1)' },
+            { number: 3, title: 'External', section: 'X', url: 'https://example.com' },
+        ]
+        const chunks = [
+            sse({ type: 'sources', sources }),
+            sse({ type: 'delta', text: 'He was a Data Scientist [1].' }),
+            sse({ type: 'done', source: 'llm', request_id: 'req-9' }),
+        ]
+        globalThis.fetch = vi.fn().mockResolvedValue(streamingResponse(chunks))
+        const order: string[] = []
+
+        const result = await streamChatMessage(
+            'q',
+            [],
+            () => order.push('text'),
+            (received) => order.push(`sources:${received.length}`),
+        )
+
+        expect(order).toEqual(['sources:1', 'text'])
+        expect(result.sources).toEqual([sources[0]])
     })
 
     it('falls back to the X-Request-ID header when the done event has no request id', async () => {

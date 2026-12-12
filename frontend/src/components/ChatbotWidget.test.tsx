@@ -4,13 +4,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AUTO_OPEN_DELAY_MS, ChatbotWidget, MAX_HISTORY_MESSAGES, PRIVACY_NOTE } from './ChatbotWidget'
 import * as api from '../services/api'
-import type { ChatMessage, ChatStreamResult } from '../types/portfolio'
+import type { ChatMessage, ChatSourceRef, ChatStreamResult } from '../types/portfolio'
 
 vi.mock('../services/api')
 
 const mockedApi = vi.mocked(api)
 
-type StreamImpl = (message: string, history: ChatMessage[], onText: (text: string) => void) => Promise<ChatStreamResult>
+type StreamImpl = (
+    message: string,
+    history: ChatMessage[],
+    onText: (text: string) => void,
+    onSources?: (sources: ChatSourceRef[]) => void,
+) => Promise<ChatStreamResult>
 
 /** A stream that sends the whole answer as one piece, then finishes. */
 function answerWith(answer: string, extra: Partial<ChatStreamResult> = {}): StreamImpl {
@@ -112,7 +117,12 @@ describe('ChatbotWidget', () => {
         await user.click(screen.getByRole('button', { name: /send/i }))
 
         expect(await screen.findByText('I build RAG chatbots and AI systems.')).toBeInTheDocument()
-        expect(mockedApi.streamChatMessage).toHaveBeenCalledWith('What do you build?', [], expect.any(Function))
+        expect(mockedApi.streamChatMessage).toHaveBeenCalledWith(
+            'What do you build?',
+            [],
+            expect.any(Function),
+            expect.any(Function),
+        )
     })
 
     it('renders Markdown in answers as real bold text and list items, without raw asterisks', async () => {
@@ -149,6 +159,47 @@ describe('ChatbotWidget', () => {
         expect(link).toHaveAttribute('target', '_blank')
         expect(link).toHaveAttribute('rel', 'noopener noreferrer')
         expect(container.querySelector('.chatbot-messages')?.textContent).not.toContain('](')
+    })
+
+    it('turns [n] in a RAG answer into source links and lists only the cited sources', async () => {
+        const sources = [
+            { number: 1, title: 'JetSynthesys', section: 'Experience', url: '/experience#experience' },
+            { number: 2, title: 'IIT Bombay', section: 'Experience', url: '/experience#experience' },
+            { number: 3, title: 'Wakau Recommendation System', section: 'Projects', url: '/projects#wakau' },
+        ]
+        const answer = 'He built the Wakau recommender [1][3].'
+        mockedApi.streamChatMessage.mockImplementation(async (_message, _history, onText, onSources) => {
+            onSources?.(sources)
+            onText(answer)
+            return { answer, source: 'llm', requestId: 'req-1', sources }
+        })
+        const user = userEvent.setup()
+        await renderOpenChat()
+
+        await user.type(screen.getByPlaceholderText(CHAT_INPUT_PLACEHOLDER), 'What did he build?{Enter}')
+
+        const marker = await screen.findByRole('link', { name: 'Source 1: JetSynthesys' })
+        expect(marker).toHaveAttribute('href', '/experience#experience')
+        expect(screen.getByRole('link', { name: 'Source 3: Wakau Recommendation System' })).toHaveAttribute(
+            'href',
+            '/projects#wakau',
+        )
+        const sourcesRow = screen.getByLabelText('Sources')
+        expect(sourcesRow).toHaveTextContent('JetSynthesys')
+        expect(sourcesRow).toHaveTextContent('Wakau Recommendation System')
+        expect(sourcesRow).not.toHaveTextContent('IIT Bombay') // retrieved but not cited
+        expect(screen.queryByText(/\[1\]/)).not.toBeInTheDocument()
+    })
+
+    it('keeps [n] as plain text and shows no sources row when an answer has no sources', async () => {
+        mockedApi.streamChatMessage.mockImplementation(answerWith('See item [1] in the list.'))
+        const user = userEvent.setup()
+        await renderOpenChat()
+
+        await user.type(screen.getByPlaceholderText(CHAT_INPUT_PLACEHOLDER), 'Question{Enter}')
+
+        expect(await screen.findByText('See item [1] in the list.')).toBeInTheDocument()
+        expect(screen.queryByLabelText('Sources')).not.toBeInTheDocument()
     })
 
     it('sends only recent history (no greeting, at most 10 messages), so long chats keep working', async () => {

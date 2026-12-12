@@ -160,7 +160,7 @@ def test_chat_falls_back_when_switched_off(monkeypatch: pytest.MonkeyPatch) -> N
     response = client.post("/api/chat", json={"message": "Hello"})
     health = client.get("/api/health").json()
 
-    assert response.json() == {"answer": FALLBACK_MESSAGE, "source": "fallback"}
+    assert response.json() == {"answer": FALLBACK_MESSAGE, "source": "fallback", "sources": []}
     assert health["chat_available"] is False
     assert health["status"] == "degraded"
 

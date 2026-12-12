@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ApiError, ChatStreamError, pingBackend, sendFeedback, streamChatMessage } from '../services/api'
-import { FormattedMessage } from './FormattedMessage'
+import { AnswerSources, FormattedMessage } from './FormattedMessage'
+import { citedSources } from '../services/citations'
 import { logError } from '../services/logger'
-import type { ChatMessage, ChatSource, FeedbackRating } from '../types/portfolio'
+import type { ChatMessage, ChatSource, ChatSourceRef, FeedbackRating } from '../types/portfolio'
 
 const SUGGESTED_PROMPTS = [
     'Are you looking for a new full-time role?',
@@ -22,6 +23,8 @@ export type DisplayMessage = ChatMessage & {
     source?: ChatSource
     requestId?: string
     feedback?: FeedbackRating
+    /** Numbered sources behind a RAG answer; "[n]" in the text links to them. */
+    sources?: ChatSourceRef[]
 }
 
 const GREETING_MESSAGE: DisplayMessage = {
@@ -38,7 +41,7 @@ export const MAX_HISTORY_MESSAGES = 10
 export const PRIVACY_NOTE = "AI answers can be wrong. Please don't share personal data."
 
 /** Answers from these sources are fixed notices, so they get no rating buttons. */
-const UNRATED_SOURCES: ReadonlySet<ChatSource> = new Set(['guard', 'fallback'])
+const UNRATED_SOURCES: ReadonlySet<ChatSource> = new Set(['guard', 'fallback', 'small_talk'])
 
 /** Recent conversation to send as context: only questions and answers (no
  *  greeting or error notices), at most MAX_HISTORY_MESSAGES, so long chats
@@ -173,6 +176,7 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
         const history = buildHistory(messages)
         const answerId = nextId()
         let answerText = ''
+        let answerSources: ChatSourceRef[] = []
         let started = false
         const updateAnswer = (changes: Partial<DisplayMessage>) =>
             setMessages((current) =>
@@ -184,22 +188,37 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
         setIsLoading(true)
 
         try {
-            const result = await streamChatMessage(trimmed, history, (text) => {
-                answerText += text
-                if (started) {
-                    updateAnswer({ content: answerText })
-                    return
-                }
-                // First piece: the answer bubble replaces "Thinking...".
-                started = true
-                setStreamingId(answerId)
-                setMessages((current) => [
-                    ...current,
-                    { id: answerId, kind: 'answer', role: 'assistant', content: answerText, question: trimmed },
-                ])
-            })
+            const result = await streamChatMessage(
+                trimmed,
+                history,
+                (text) => {
+                    answerText += text
+                    if (started) {
+                        updateAnswer({ content: answerText })
+                        return
+                    }
+                    // First piece: the answer bubble replaces "Thinking...".
+                    started = true
+                    setStreamingId(answerId)
+                    setMessages((current) => [
+                        ...current,
+                        {
+                            id: answerId,
+                            kind: 'answer',
+                            role: 'assistant',
+                            content: answerText,
+                            question: trimmed,
+                            sources: answerSources,
+                        },
+                    ])
+                },
+                (sources) => {
+                    // Arrives before the first piece of the answer (RAG mode only).
+                    answerSources = sources
+                },
+            )
             if (started) {
-                updateAnswer({ source: result.source, requestId: result.requestId })
+                updateAnswer({ source: result.source, requestId: result.requestId, sources: result.sources })
             } else {
                 setMessages((current) => [
                     ...current,
@@ -211,6 +230,7 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
                         question: trimmed,
                         source: result.source,
                         requestId: result.requestId,
+                        sources: result.sources,
                     },
                 ])
             }
@@ -257,6 +277,14 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
         await submitQuestion(input)
+    }
+
+    // On phones the open chat covers the page, so following a citation tucks
+    // it away to show the page; on desktop the page changes beside the chat.
+    const handleSourceNavigate = () => {
+        if (isMobileViewport()) {
+            setIsMinimized(true)
+        }
     }
 
     const handleClear = () => {
@@ -361,10 +389,20 @@ export function ChatbotWidget({ autoOpenDelayMs = AUTO_OPEN_DELAY_MS }: ChatbotW
                             {messages.map((message) => (
                                 <div key={message.id} className={`chat-bubble ${message.role}`}>
                                     {message.role === 'assistant' ? (
-                                        <FormattedMessage text={message.content} />
+                                        <FormattedMessage
+                                            text={message.content}
+                                            sources={message.sources}
+                                            onNavigate={handleSourceNavigate}
+                                        />
                                     ) : (
                                         message.content
                                     )}
+                                    {message.kind === 'answer' && message.id !== streamingId ? (
+                                        <AnswerSources
+                                            sources={citedSources(message.content, message.sources)}
+                                            onNavigate={handleSourceNavigate}
+                                        />
+                                    ) : null}
                                     {canRate(message) && message.id !== streamingId ? (
                                         <AnswerFeedback
                                             feedback={message.feedback}

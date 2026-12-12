@@ -35,14 +35,24 @@ class ChatRequest(BaseModel):
         return value
 
 
-AnswerSource = Literal["llm", "suggested", "guard", "fallback", "mock"]
+AnswerSource = Literal["llm", "suggested", "guard", "fallback", "mock", "abstain", "small_talk"]
+
+
+class SourceRef(BaseModel):
+    """A retrieved source the answer may cite as [number] (RAG mode only)."""
+
+    number: int
+    title: str
+    section: str
+    url: str
 
 
 class ChatResponse(BaseModel):
-    """The assistant's answer and where it came from (model, fixed answer, ...)."""
+    """The assistant's answer, where it came from, and the sources it could cite."""
 
     answer: str
     source: AnswerSource = "llm"
+    sources: list[SourceRef] = Field(default_factory=list)
 
 
 class FeedbackRequest(BaseModel):

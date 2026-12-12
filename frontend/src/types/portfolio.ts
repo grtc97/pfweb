@@ -34,13 +34,25 @@ export type ChatMessage = {
 }
 
 /** Where an answer came from: the model, a fixed answer, the salary guard,
- *  the "can't answer right now" fallback, or mock mode. */
-export type ChatSource = 'llm' | 'suggested' | 'guard' | 'fallback' | 'mock'
+ *  the "can't answer right now" fallback, mock mode, a "not in the portfolio"
+ *  reply (RAG found nothing relevant) or a fixed small-talk reply. */
+export type ChatSource = 'llm' | 'suggested' | 'guard' | 'fallback' | 'mock' | 'abstain' | 'small_talk'
+
+/** A retrieved source the answer may cite as [number] (RAG answers only). */
+export type ChatSourceRef = {
+    number: number
+    title: string
+    section: string
+    /** On-site path, e.g. "/projects#wakau-recommendation-system". */
+    url: string
+}
 
 /** The result of a streamed answer, once the stream has finished. */
 export type ChatStreamResult = {
     answer: string
     source?: ChatSource
+    /** Sources sent before the answer (RAG mode); empty otherwise. */
+    sources?: ChatSourceRef[]
     /** The answer's X-Request-ID, used to link a rating to the backend logs. */
     requestId?: string
 }

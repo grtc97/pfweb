@@ -59,9 +59,9 @@ export default function App() {
                         <Route path="/" element={<HomePage />} />
                         <Route path="/experience" element={<ExperiencePage />} />
                         <Route path="/projects" element={<ProjectsPage />} />
-                        {/* The Blog page was removed for now; old /blog links go to Home. */}
-                        <Route path="/blog" element={<Navigate to="/" replace />} />
                         <Route path="/contact" element={<ContactPage />} />
+                        {/* Unknown or old addresses (e.g. the removed /blog page) go to Home. */}
+                        <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                 </div>
 

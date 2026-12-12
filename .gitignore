@@ -84,6 +84,7 @@ Desktop.ini
 
 # --- Personal reference docs (not for public repo) ---
 DOCUMENTATION.md
+RAG_PLAN.md
 genai-system-design-tutorial-*.docx
 
 # Windows download markers (WSL)

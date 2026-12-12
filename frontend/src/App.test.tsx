@@ -132,6 +132,12 @@ describe('App', () => {
             ).toEqual(['Home', 'Experience', 'Projects', 'Contact'])
         })
 
+        it.each(['/nosuchpage', '/projects/old-link'])('sends the unknown address %s to Home', async (path) => {
+            renderApp(path)
+
+            expect(await screen.findByRole('heading', { name: 'What I bring' })).toBeInTheDocument()
+        })
+
         it('navigates to Contact, showing the contact form and links', async () => {
             const user = userEvent.setup()
             renderApp('/')

@@ -1,7 +1,9 @@
+import { sanitizeSources } from './citations'
 import { logError } from './logger'
 import type {
     ChatMessage,
     ChatSource,
+    ChatSourceRef,
     ChatStreamResult,
     ContactMessage,
     ContactResponse,
@@ -111,6 +113,7 @@ async function apiRequest<T>(path: string, options: RequestInit | undefined, fal
 
 /** One event from the chat stream (see backend app/api/routes/chat.py). */
 export type ChatStreamEvent =
+    | { type: 'sources'; sources: unknown }
     | { type: 'delta'; text: string }
     | { type: 'done'; source?: ChatSource; request_id?: string }
     | { type: 'error'; message?: string }
@@ -148,12 +151,21 @@ export function parseSseBuffer(buffer: string): { events: ChatStreamEvent[]; res
     return { events, rest }
 }
 
-type StreamOutcome = { done: boolean; source?: ChatSource; requestId?: string }
+type StreamOutcome = { done: boolean; source?: ChatSource; requestId?: string; sources?: ChatSourceRef[] }
 
-/** Apply parsed events: pass text on, remember the end, throw on an error event. */
-function applyStreamEvents(events: ChatStreamEvent[], onText: (text: string) => void, outcome: StreamOutcome): void {
+type StreamHandlers = {
+    onText: (text: string) => void
+    onSources?: (sources: ChatSourceRef[]) => void
+}
+
+/** Apply parsed events: pass text and sources on, remember the end, throw on an error event. */
+function applyStreamEvents(events: ChatStreamEvent[], handlers: StreamHandlers, outcome: StreamOutcome): void {
+    const { onText, onSources } = handlers
     for (const event of events) {
-        if (event.type === 'delta') {
+        if (event.type === 'sources') {
+            outcome.sources = sanitizeSources(event.sources)
+            onSources?.(outcome.sources)
+        } else if (event.type === 'delta') {
             onText(event.text)
         } else if (event.type === 'done') {
             outcome.done = true
@@ -166,11 +178,11 @@ function applyStreamEvents(events: ChatStreamEvent[], onText: (text: string) => 
 }
 
 /** Read the whole event stream from a response body. */
-async function readChatStream(response: Response, onText: (text: string) => void): Promise<StreamOutcome> {
+async function readChatStream(response: Response, handlers: StreamHandlers): Promise<StreamOutcome> {
     const outcome: StreamOutcome = { done: false }
     if (!response.body) {
         // No streaming support: the whole body arrives at once.
-        applyStreamEvents(parseSseBuffer(`${await response.text()}\n\n`).events, onText, outcome)
+        applyStreamEvents(parseSseBuffer(`${await response.text()}\n\n`).events, handlers, outcome)
         return outcome
     }
 
@@ -182,7 +194,7 @@ async function readChatStream(response: Response, onText: (text: string) => void
         buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
         const parsed = parseSseBuffer(done ? `${buffer}\n\n` : buffer)
         buffer = parsed.rest
-        applyStreamEvents(parsed.events, onText, outcome)
+        applyStreamEvents(parsed.events, handlers, outcome)
         if (done) {
             return outcome
         }
@@ -190,13 +202,15 @@ async function readChatStream(response: Response, onText: (text: string) => void
 }
 
 /** Ask the chatbot a question and receive the answer as it is written.
- *  ``onText`` gets each new piece; the promise resolves once the answer is
+ *  ``onText`` gets each new piece; ``onSources`` gets the numbered sources
+ *  (RAG mode) before the first piece; the promise resolves once the answer is
  *  complete. Throws ApiError for an error response, ChatStreamError if the
  *  answer breaks off part-way, or a plain Error if the server is unreachable. */
 export async function streamChatMessage(
     message: string,
     history: ChatMessage[],
     onText: (text: string) => void,
+    onSources?: (sources: ChatSourceRef[]) => void,
 ): Promise<ChatStreamResult> {
     const path = '/api/chat/stream'
     const controller = new AbortController()
@@ -213,15 +227,18 @@ export async function streamChatMessage(
         if (!response.ok) {
             return await throwResponseError(response, path, 'Unable to reach the chatbot')
         }
-        const outcome = await readChatStream(response, (text) => {
-            answer += text
-            onText(text)
+        const outcome = await readChatStream(response, {
+            onText: (text) => {
+                answer += text
+                onText(text)
+            },
+            onSources,
         })
         if (!outcome.done) {
             throw new ChatStreamError()
         }
         const requestId = outcome.requestId || response.headers?.get(REQUEST_ID_HEADER) || undefined
-        return { answer, source: outcome.source, requestId }
+        return { answer, source: outcome.source, requestId, sources: outcome.sources ?? [] }
     } catch (error) {
         if (error instanceof ApiError || error instanceof ChatStreamError) {
             throw error
