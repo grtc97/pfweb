@@ -2,7 +2,7 @@ fastapi==0.115.0
 uvicorn[standard]==0.30.6
 pydantic-settings==2.5.2
 python-dotenv==1.0.1
-openai==1.40.6
+openai==3.66.0
 qdrant-client==1.20.1
 # BM25 keyword vectors for hybrid search (runs locally; no API key).
 fastembed==0.9.1
