@@ -898,6 +898,40 @@
     ]
   },
   {
+    "id": "crbt-what",
+    "category": "answerable",
+    "question": "What is the CRBT project?",
+    "expected_doc_ids": [
+      "ai-audio-crbt"
+    ],
+    "must_include": [
+      "Airtel"
+    ]
+  },
+  {
+    "id": "crbt-airtel",
+    "category": "answerable",
+    "question": "Has he worked with Airtel or Wynk?",
+    "expected_doc_ids": [
+      "ai-audio-crbt"
+    ],
+    "must_include": [
+      "CRBT"
+    ]
+  },
+  {
+    "id": "crbt-audio",
+    "category": "answerable",
+    "question": "Has he built audio analysis or audio generation models?",
+    "expected_doc_ids": [
+      "ai-audio-crbt",
+      "wakau-recommendation-system"
+    ],
+    "must_include": [
+      "audio"
+    ]
+  },
+  {
     "id": "multi-roles-location",
     "category": "multi_part",
     "question": "What roles is he looking for, and can he work remotely?",

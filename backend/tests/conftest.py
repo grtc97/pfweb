@@ -12,6 +12,24 @@ import os
 
 import pytest
 
+# Keep tests away from real services and production behaviour, whatever
+# backend/.env contains: environment variables win over .env in
+# pydantic-settings, and this runs before any test module imports the app.
+# Without it, a local run with real keys in .env would use the real Upstash
+# rate-limit counters, send traces to Langfuse and switch the chat into RAG mode.
+TEST_ENV_OVERRIDES = {
+    "RAG_ENABLED": "false",
+    "REDIS_URL": "",
+    "QDRANT_URL": "",
+    "QDRANT_API_KEY": "",
+    "LANGFUSE_PUBLIC_KEY": "",
+    "LANGFUSE_SECRET_KEY": "",
+    "LANGFUSE_HOST": "",
+    "CLIENT_IP_HEADER": "",
+    "TRUSTED_PROXY_HOPS": "0",
+}
+os.environ.update(TEST_ENV_OVERRIDES)
+
 # Enables the ``pytester`` fixture used by test_live_marker.py.
 pytest_plugins = ["pytester"]
 
