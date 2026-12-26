@@ -294,3 +294,10 @@ def test_unhandled_exception_returns_json_error(monkeypatch: pytest.MonkeyPatch)
     assert response.status_code == 500
     assert response.headers["content-type"].startswith("application/json")
     assert response.json() == {"detail": "Internal server error"}
+
+
+@pytest.mark.parametrize("field", ["name", "subject", "message"])
+def test_contact_rejects_blank_fields(field: str) -> None:
+    body = {"name": "Jane Doe", "email": "jane@example.com", "subject": "Hello", "message": "Test message"}
+    response = client.post("/api/contact", json={**body, field: "   "})
+    assert response.status_code == 422
