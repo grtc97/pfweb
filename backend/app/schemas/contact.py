@@ -1,7 +1,7 @@
 """Request/response models for the contact-form API."""
 
-#from pydantic import BaseModel, EmailStr, Field
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
 
 class ContactRequest(BaseModel):
     """A visitor's contact-form submission."""
