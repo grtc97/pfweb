@@ -111,6 +111,16 @@ def log_proxy_headers_once(request: Request) -> None:
     logger.info("Client IP setup check (no addresses logged)", extra=describe_proxy_headers(request))
 
 
+def warn_if_visitors_share_limits() -> None:
+    """Startup warning: in production with no proxy rule, all visitors may share one rate limit."""
+    is_production = settings.environment.strip().lower() == "production"
+    if is_production and settings.trusted_proxy_hops == 0 and not settings.client_ip_header.strip():
+        logger.warning(
+            "TRUSTED_PROXY_HOPS is 0 and CLIENT_IP_HEADER is empty: behind a proxy, all visitors may share one "
+            'rate limit. Set them from the "Client IP setup check" log line.'
+        )
+
+
 def client_ip(request: Request) -> str:
     """Rate-limit key: the visitor's IP under the configured proxy rule."""
     log_proxy_headers_once(request)

@@ -37,12 +37,29 @@ export function projectAnchorLink(project: FeaturedProject): string {
 
 export const FEATURED_PROJECTS: FeaturedProject[] = [
     {
+        id: 'briefdesk',
+        title: 'BriefDesk: Multi-Agent Legal RAG System',
+        featured: true,
+        context: 'Freelance client project',
+        outcome: 'Multi-agent RAG system that turns case papers into a cited hearing pack for lawyers.',
+        metric: 'Its verifier reached 99% accuracy on 4000+ quote checks.',
+        details: [
+            'Custom agent harness on LangChain with tool limits, context budgets and restart recovery.',
+            'RAG pipeline with hybrid search and reranking in Qdrant for 2000+ judgments.',
+            'MCP server that gives agents search and verification tools.',
+            'Langfuse tracing, and deployment on GCP Cloud Run.',
+        ],
+        tags: ['Multi-agent', 'RAG', 'MCP', 'LangChain', 'Qdrant', 'Langfuse', 'Python', 'GCP'],
+        liveUrl: 'https://briefdesk-demo-5tgffopoiq-el.a.run.app',
+    },
+    {
         id: 'zero-token-architecture-finance-chatbot',
         title: 'Zero Token Architecture Finance Chatbot',
         featured: true,
-        context: 'Personal project',
+        context: 'Freelance project for a small finance company in Pune',
         outcome:
             'Corporate-finance assistant that routes routine questions to deterministic "artifacts" answered with zero LLM tokens, and escalates to a paid LLM only when needed, with per-reply cost tracking.',
+        metric: 'Reduced LLM token cost by 70%.',
         details: [
             'A low-cost router model picks who answers each message, and asks for missing inputs instead of guessing.',
             'Code artifacts (regression, classification and clustering on uploaded CSVs; loan amortisation and WACC calculators) and template artifacts managed in an admin area with drafts, publishing and version history.',
@@ -58,9 +75,11 @@ export const FEATURED_PROJECTS: FeaturedProject[] = [
         context: 'JetSynthesys',
         outcome:
             'Multimodal content recommendations for a short-video app. Part of the Amazon AI Awards 2021 win (Best B2C Innovation, Wakau team).',
+        metric: 'Raised overall user engagement by 74%.',
         details: [
-            'Built and deployed multiple data science models analysing video, image, audio, text and interaction data.',
-            'Deployed on AWS.',
+            'Recommendation engine using clustering, nearest neighbors, SVD-based collaborative filtering and cold-start indices.',
+            'Built and deployed data science models to analyze video, image, audio, text and interaction data.',
+            'Developed prototypes using AWS services and optimized their cost.',
         ],
         tags: ['Python', 'Deep Learning', 'Machine Learning', 'Recommendation Systems', 'Predictive Modeling', 'AWS'],
         liveUrl: 'https://play.google.com/store/apps/details?id=com.jet.wakau&hl=en_IN',
@@ -68,10 +87,15 @@ export const FEATURED_PROJECTS: FeaturedProject[] = [
     {
         id: 'ai-audio-crbt',
         title: 'AI-based Audio CRBT System for Airtel-Wynk',
-        featured: true,
+        featured: false,
         context: 'JetSynthesys',
         outcome:
-            'Developed AI-based CRBT generation models for audio songs data from Airtel-Wynk. Implemented audio analysis models and created CRBT with required length and special effects.',
+            'AI system that generates caller tunes (CRBT) from Airtel-Wynk songs. Proposed the project and won the work order.',
+        details: [
+            'U-Net CNN that separates vocals and music.',
+            'Audio analysis that identifies the most representative part of each song.',
+            'Creates CRBTs with the required length and special effects.',
+        ],
         tags: ['Python', 'Deep Learning', 'Machine Learning'],
     },
     {
@@ -80,8 +104,23 @@ export const FEATURED_PROJECTS: FeaturedProject[] = [
         featured: false,
         context: 'Personal project',
         outcome:
-            "The site you're on: a React front end with an LLM chatbot backed by a FastAPI service that answers from my portfolio content, with a contact form and rate limiting.",
-        tags: ['React', 'TypeScript', 'FastAPI', 'OpenAI API', 'Vercel', 'Render'],
+            "The site you're on: a React front end with a RAG chatbot, backed by a FastAPI service, that answers from my portfolio content and cites its sources.",
+        details: [
+            'Hybrid retrieval in Qdrant that combines embeddings with keyword search.',
+            'Daily token budget and rate limits kept in Redis, with requests traced in Langfuse.',
+        ],
+        tags: [
+            'React',
+            'TypeScript',
+            'FastAPI',
+            'OpenAI API',
+            'RAG',
+            'Qdrant',
+            'Redis',
+            'Langfuse',
+            'Vercel',
+            'Render',
+        ],
         codeUrl: 'https://github.com/grtc97/pfweb',
         opensChatbot: true,
     },

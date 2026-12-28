@@ -125,12 +125,13 @@ def eval_settings(mode: Mode, target: Settings | None = None) -> Iterator[None]:
     ``target`` is the settings object to change (the app's shared one by default).
     """
     config = target if target is not None else settings
-    names = ("rag_enabled", "chat_mode", "chat_enabled", "chat_daily_token_budget")
+    names = ("rag_enabled", "chat_mode", "chat_enabled", "chat_daily_token_budget", "gemini_api_key")
     saved = {name: getattr(config, name) for name in names}
     config.rag_enabled = mode == "rag"
     config.chat_mode = "openai"
     config.chat_enabled = True
     config.chat_daily_token_budget = 0  # the eval must not stop half-way on the server's daily cap
+    config.gemini_api_key = ""  # measure the OpenAI models only, and don't spend Gemini credit
     try:
         yield
     finally:

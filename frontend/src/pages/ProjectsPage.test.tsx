@@ -58,7 +58,7 @@ describe('ProjectsPage', () => {
         renderProjects(false)
 
         const card = screen.getByRole('article', { name: 'Zero Token Architecture Finance Chatbot' })
-        expect(within(card).getByText('Personal project')).toBeInTheDocument()
+        expect(within(card).getByText('Freelance project for a small finance company in Pune')).toBeInTheDocument()
         expect(within(card).getAllByRole('listitem').length).toBeGreaterThan(3)
         const code = within(card).getByRole('link', { name: /View code/ })
         expect(code).toHaveAttribute('href', 'https://github.com/grtc97/zero-token-architecture-finance-chatbot')

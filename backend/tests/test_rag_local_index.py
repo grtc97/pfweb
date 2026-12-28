@@ -36,6 +36,6 @@ async def test_build_then_read_back_a_local_index(monkeypatch: pytest.MonkeyPatc
     from app.services.chat_content_service import load_knowledge_documents
 
     assert report.status == "released"
-    assert report.chunks == len(load_knowledge_documents())  # one chunk per (short) knowledge file
+    assert report.chunks >= len(load_knowledge_documents())  # at least one per file; long files split into several
     assert outcome.status in ("ok", "low_relevance")
     assert outcome.index_version == "portfolio_v1"

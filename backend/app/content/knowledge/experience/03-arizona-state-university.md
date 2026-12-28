@@ -5,12 +5,12 @@ section: Experience
 title: Arizona State University
 url: /experience#experience
 order: 33
-updated: 2026-12-12
+updated: 2026-12-28
 ---
 
 ## Arizona State University
-Ph.D. Student, Computer Science
+Ph.D. studies in Computer Science (discontinued; the degree was not completed)
 2017 – 2019
 Tempe, AZ, USA
-• Worked on NLP and social media mining projects.
-• Analysed bioinformatics datasets.
+• Worked on social media mining, NLP and bioinformatics projects.
+• Worked as a Graduate Teaching Associate for undergraduate programming courses for one year.

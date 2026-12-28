@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
 from openai import OpenAI, OpenAIError
@@ -26,6 +27,9 @@ logger = logging.getLogger("webpf")
 DENSE_BATCH_SIZE = 96
 # Illustrative list price for text-embedding-3-small (USD per 1M tokens); check current pricing.
 EMBEDDING_PRICE_PER_MILLION_TOKENS_USD = 0.02
+# The only file English BM25 needs: the stop-word list from Hugging Face "Qdrant/bm25" (Apache-2.0).
+BM25_MODEL = "Qdrant/bm25"
+BM25_FILES_DIR = Path(__file__).parent / "bm25_files"
 
 
 class EmbeddingError(RuntimeError):
@@ -119,8 +123,8 @@ def openai_dense_encoder_from_settings() -> OpenAIDenseEncoder:
 class FastEmbedSparseEncoder:
     """BM25 keyword vectors computed locally with FastEmbed (no API, no cost).
 
-    The model files (a tokenizer and stop-word lists, a few MB) are downloaded
-    from Hugging Face on first use and cached in ``cache_dir``.
+    Nothing is ever downloaded: BM25 uses the stop-word list in ``bm25_files``,
+    and any other model must already be in ``cache_dir`` or loading fails.
     """
 
     def __init__(self, model_name: str, cache_dir: str = "") -> None:
@@ -134,11 +138,24 @@ class FastEmbedSparseEncoder:
             try:
                 from fastembed import SparseTextEmbedding
 
-                self._model = SparseTextEmbedding(self.model_name, cache_dir=self.cache_dir or None)
-            except Exception as exc:  # download, file or model-name problems all surface here
+                self._model = SparseTextEmbedding(
+                    self.model_name,
+                    cache_dir=self.cache_dir or None,
+                    local_files_only=True,
+                    specific_model_path=self._bundled_files(),
+                )
+            except Exception as exc:  # missing files and model-name problems all surface here
                 logger.error("Could not load sparse model %s: %s", self.model_name, exc)
                 raise EmbeddingError(f"could not load sparse model {self.model_name}: {exc}") from exc
         return self._model
+
+    def _bundled_files(self) -> str | None:
+        """Folder with this model's files in the repository, or None if they aren't bundled."""
+        if self.model_name != BM25_MODEL:
+            return None
+        if not (BM25_FILES_DIR / "english.txt").is_file():  # FastEmbed would silently skip stop-word removal
+            raise FileNotFoundError(f"BM25 stop-word list not found in {BM25_FILES_DIR}")
+        return str(BM25_FILES_DIR)
 
     def embed_documents(self, texts: Sequence[str]) -> list[models.SparseVector]:
         """BM25 term weights for each document."""

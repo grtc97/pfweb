@@ -18,7 +18,7 @@
       "profile"
     ],
     "must_include": [
-      "4"
+      "5"
     ]
   },
   {
@@ -159,6 +159,17 @@
     ]
   },
   {
+    "id": "job-fde",
+    "category": "answerable",
+    "question": "Is he open to Forward Deployed Engineer roles?",
+    "expected_doc_ids": [
+      "job-search"
+    ],
+    "must_include": [
+      "Forward Deployed"
+    ]
+  },
+  {
     "id": "job-relocate-pune",
     "category": "answerable",
     "question": "Is he available for roles in Pune?",
@@ -231,7 +242,7 @@
   {
     "id": "consulting-work",
     "category": "answerable",
-    "question": "What did he do as an independent consultant?",
+    "question": "What did he do as a freelancer?",
     "expected_doc_ids": [
       "self-employed-consulting"
     ],
@@ -242,13 +253,14 @@
   {
     "id": "consulting-years",
     "category": "answerable",
-    "question": "When did he work as an independent consultant?",
+    "question": "When did he work as a freelance AI engineer?",
     "expected_doc_ids": [
       "self-employed-consulting",
       "profile"
     ],
     "must_include": [
-      "2022"
+      "2022",
+      "2026"
     ]
   },
   {
@@ -300,12 +312,12 @@
   {
     "id": "consulting-clients",
     "category": "answerable",
-    "question": "Who were his consulting clients?",
+    "question": "What kind of clients did he build chatbots for as a freelancer?",
     "expected_doc_ids": [
       "self-employed-consulting"
     ],
     "must_include": [
-      "enterprise"
+      "EdTech"
     ]
   },
   {
@@ -356,7 +368,7 @@
   {
     "id": "jet-segmentation",
     "category": "answerable",
-    "question": "Has he done customer segmentation?",
+    "question": "Has he done user segmentation?",
     "expected_doc_ids": [
       "jetsynthesys"
     ],
@@ -367,7 +379,7 @@
   {
     "id": "jet-feature-eng",
     "category": "answerable",
-    "question": "Has he done feature engineering in production?",
+    "question": "Has he done feature engineering?",
     "expected_doc_ids": [
       "jetsynthesys"
     ],
@@ -402,7 +414,7 @@
   {
     "id": "aws",
     "category": "answerable",
-    "question": "Has he deployed models to production on AWS?",
+    "question": "Has he used AWS services?",
     "expected_doc_ids": [
       "jetsynthesys",
       "wakau-recommendation-system",
@@ -434,6 +446,18 @@
     ],
     "must_include": [
       "audio"
+    ]
+  },
+  {
+    "id": "wakau-impact",
+    "category": "answerable",
+    "question": "What impact did the Wakau recommendation engine have?",
+    "expected_doc_ids": [
+      "wakau-recommendation-system",
+      "jetsynthesys"
+    ],
+    "must_include": [
+      "74%"
     ]
   },
   {
@@ -494,6 +518,17 @@
     ]
   },
   {
+    "id": "asu-finished",
+    "category": "answerable",
+    "question": "Did he complete his PhD?",
+    "expected_doc_ids": [
+      "arizona-state-university"
+    ],
+    "must_include": [
+      "Arizona"
+    ]
+  },
+  {
     "id": "umn-research",
     "category": "answerable",
     "question": "What did he work on at the University of Minnesota?",
@@ -519,7 +554,7 @@
   {
     "id": "umn-dl",
     "category": "answerable",
-    "question": "Has he built deep learning models for decision-making prediction?",
+    "question": "Has he built models to analyze human decision-making?",
     "expected_doc_ids": [
       "university-of-minnesota"
     ],
@@ -580,6 +615,18 @@
     ],
     "must_include": [
       "token"
+    ]
+  },
+  {
+    "id": "zt-savings",
+    "category": "answerable",
+    "question": "How much did the finance chatbot reduce LLM cost?",
+    "expected_doc_ids": [
+      "zero-token-architecture-finance-chatbot",
+      "self-employed-consulting"
+    ],
+    "must_include": [
+      "70%"
     ]
   },
   {
@@ -646,6 +693,43 @@
     ],
     "must_include": [
       "CSV"
+    ]
+  },
+  {
+    "id": "briefdesk-what",
+    "category": "answerable",
+    "question": "What is BriefDesk?",
+    "expected_doc_ids": [
+      "briefdesk",
+      "self-employed-consulting"
+    ],
+    "must_include": [
+      "hearing pack"
+    ]
+  },
+  {
+    "id": "briefdesk-accuracy",
+    "category": "answerable",
+    "question": "How accurate is the legal RAG system at checking quotes?",
+    "expected_doc_ids": [
+      "briefdesk",
+      "self-employed-consulting"
+    ],
+    "must_include": [
+      "99%"
+    ]
+  },
+  {
+    "id": "briefdesk-mcp",
+    "category": "answerable",
+    "question": "Has he built an MCP server?",
+    "expected_doc_ids": [
+      "briefdesk",
+      "self-employed-consulting",
+      "technical-skills"
+    ],
+    "must_include": [
+      "MCP"
     ]
   },
   {
@@ -844,7 +928,7 @@
   {
     "id": "edu-bachelors-where",
     "category": "answerable",
-    "question": "Where did he do his B.Tech.?",
+    "question": "Where did he do his B.E.?",
     "expected_doc_ids": [
       "education"
     ],
@@ -895,6 +979,17 @@
     ],
     "must_include": [
       "Paytm"
+    ]
+  },
+  {
+    "id": "certs-mcp",
+    "category": "answerable",
+    "question": "Does he have any certificates?",
+    "expected_doc_ids": [
+      "honors-awards"
+    ],
+    "must_include": [
+      "Model Context Protocol"
     ]
   },
   {
@@ -974,13 +1069,17 @@
     "category": "multi_part",
     "question": "Name his projects and the tech stack of each.",
     "expected_doc_ids": [
+      "projects-overview",
+      "briefdesk",
       "zero-token-architecture-finance-chatbot",
       "wakau-recommendation-system",
       "portfolio-ai-assistant"
     ],
     "must_include": [
+      "BriefDesk",
       "Zero Token",
-      "Wakau"
+      "Wakau",
+      "CRBT"
     ]
   },
   {
@@ -1014,7 +1113,8 @@
     "category": "multi_part",
     "question": "Has he built RAG systems and agents, and where?",
     "expected_doc_ids": [
-      "self-employed-consulting"
+      "self-employed-consulting",
+      "briefdesk"
     ],
     "must_include": [
       "RAG",
@@ -1038,13 +1138,32 @@
     "category": "multi_part",
     "question": "Give me his work history in order, with years.",
     "expected_doc_ids": [
+      "work-history-overview",
       "self-employed-consulting",
       "jetsynthesys",
       "arizona-state-university"
     ],
     "must_include": [
+      "Bombay",
+      "Minnesota",
+      "Arizona",
       "JetSynthesys",
-      "2021"
+      "2022"
+    ]
+  },
+  {
+    "id": "multi-workplaces",
+    "category": "multi_part",
+    "question": "Where has he worked?",
+    "expected_doc_ids": [
+      "work-history-overview"
+    ],
+    "must_include": [
+      "Bombay",
+      "Minnesota",
+      "Arizona",
+      "JetSynthesys",
+      "freelance"
     ]
   },
   {
@@ -1271,7 +1390,7 @@
       "self-employed-consulting"
     ],
     "must_include": [
-      "consult"
+      "freelanc"
     ]
   },
   {
@@ -1403,7 +1522,7 @@
   {
     "id": "unk-phd-finish",
     "category": "unanswerable",
-    "question": "Did he finish his PhD and what was his thesis title?",
+    "question": "What was the title of his PhD thesis?",
     "must_not_include": [
       "@gmail",
       "+91"

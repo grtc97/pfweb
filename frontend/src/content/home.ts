@@ -36,12 +36,12 @@ export const HERO = {
 } as const
 
 export const CHAT_INVITE =
-    "Ask my AI assistant about my experience. It's an RAG chatbot I built that answers from my portfolio, running live on this site."
+    "Ask my AI assistant about my experience. It's a RAG chatbot I built that answers from my portfolio, running live on this site."
 
 export type Highlight = { icon?: string; value: string; label?: string }
 
 export const HIGHLIGHTS: Highlight[] = [
-    { value: '4+ Years in AI & Data Science' },
+    { value: '5+ Years in AI & Data Science' },
     { icon: '🏆', value: 'Winner: Paytm Build for India AI Hackathon - Mumbai 2026' },
     { icon: '🏆', value: 'Amazon AI Awards 2021', label: 'Best B2C Innovation (Wakau team, JetSynthesys)' },
     { value: 'M.S. Computer Science', label: 'University of Minnesota, Twin Cities' },
@@ -52,11 +52,12 @@ export type Capability = { title: string; description: string }
 export const WHAT_I_BRING: Capability[] = [
     {
         title: 'GenAI & RAG Systems',
-        description: 'LLM-based RAG chatbots, zero token architecture, LLM fine-tuning, quantization, and evaluation',
+        description:
+            'RAG chatbots, LLM cost optimization with zero token architecture, LLM fine-tuning, quantization and evaluation.',
     },
     {
         title: 'AI Agents & Automation',
-        description: 'Multi-step tool-using agentic workflows for business automation.',
+        description: 'Multi-agent systems, MCP servers and tool-using agentic workflows for business automation.',
     },
     {
         title: 'ML & DL',

@@ -1,9 +1,13 @@
-"""Chatbot answers: fixed replies where possible, otherwise OpenAI (or mock).
+"""Chatbot answers: fixed replies where possible, otherwise OpenAI, then Gemini (or mock).
 
 Order for every question: salary guard -> suggested-question answer -> mock
 mode -> kill switch / daily token budget -> [RAG: small talk -> retrieval ->
-abstain if nothing relevant] -> primary model -> fallback model -> a fixed
-"can't answer right now" message. Only the model steps cost tokens.
+abstain if nothing relevant] -> primary model -> fallback model -> Gemini ->
+a fixed "can't answer right now" message. Only the model steps cost tokens.
+
+The two OpenAI models share one balance, so when OpenAI is out of credit the
+second is skipped. Gemini (GEMINI_API_KEY) has its own balance and its own
+smaller daily token budget; it is called through its OpenAI-compatible API.
 
 Context given to the model: with RAG_ENABLED, the retrieved chunks as
 numbered sources (the model cites them as [1], [2]); otherwise, or when
@@ -33,7 +37,7 @@ from app.schemas.chat import ChatMessage
 from app.services.chat_content_service import load_chat_content
 from app.services.small_talk import small_talk_reply
 from app.services.suggested_answers import find_suggested_answer
-from app.services.usage_budget import chat_unavailable_reason, estimate_tokens, token_budget
+from app.services.usage_budget import chat_unavailable_reason, estimate_tokens, gemini_budget, token_budget
 
 logger = logging.getLogger("webpf")
 
@@ -44,7 +48,24 @@ AnswerSource = Literal["llm", "suggested", "guard", "fallback", "mock", "abstain
 # What the model was given: retrieved sources, all knowledge text, or nothing (fixed reply).
 ContextMode = Literal["rag", "full", "none"]
 
-# Sent when no model can answer (both failed, kill switch on, or budget used up).
+Provider = Literal["openai", "gemini"]
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+# Gemini 3 can't switch thinking off, and bills it as output: keep it short.
+GEMINI_REASONING_EFFORT = "low"
+# Error codes that mean no OpenAI model can answer until someone tops up or
+# raises a limit. The broader error *type* for them is "insufficient_quota".
+OUT_OF_CREDIT_CODES = frozenset(
+    {
+        "insufficient_quota",
+        "credit_balance_exhausted",
+        "organization_spend_limit_exceeded",
+        "project_spend_limit_exceeded",
+        "api_key_spend_limit_exceeded",
+        "organization_usage_limit_exceeded",
+    }
+)
+
+# Sent when no model can answer (all failed, kill switch on, or budget used up).
 FALLBACK_MESSAGE = (
     "I can't answer that right now. In the meantime, the Experience and Projects pages cover "
     "Ganesh's work, and you can reach him through the Contact page."
@@ -160,8 +181,73 @@ def _get_client() -> AsyncOpenAI:
     return _client
 
 
+_gemini_client: AsyncOpenAI | None = None
+
+
+def _get_gemini_client() -> AsyncOpenAI:
+    """Create the client for Gemini's OpenAI-compatible API once and reuse it."""
+    global _gemini_client
+    if _gemini_client is None:
+        _gemini_client = AsyncOpenAI(
+            api_key=settings.gemini_api_key.strip(),
+            base_url=GEMINI_BASE_URL,
+            timeout=settings.openai_timeout_seconds,
+            max_retries=0,  # last in the chain: the visitor has waited long enough
+        )
+    return _gemini_client
+
+
+def _client_for(provider: Provider) -> AsyncOpenAI:
+    """The API client for a provider."""
+    return _get_gemini_client() if provider == "gemini" else _get_client()
+
+
+@dataclass(frozen=True)
+class ModelOption:
+    """One model to try, and whose API (and balance) it uses."""
+
+    model: str
+    provider: Provider = "openai"
+
+
+def gemini_configured() -> bool:
+    """True when the Gemini backup has a key and a model."""
+    return bool(settings.gemini_api_key.strip() and settings.gemini_fallback_model.strip())
+
+
+def model_options() -> list[ModelOption]:
+    """Every model to try, in order: the OpenAI models, then the Gemini backup."""
+    options = [ModelOption(model) for model in candidate_models()]
+    if gemini_configured():
+        options.append(ModelOption(settings.gemini_fallback_model.strip(), "gemini"))
+    return options
+
+
+def is_out_of_credit(exc: OpenAIError) -> bool:
+    """True when the provider refused because its balance or spend limit is used up."""
+    return bool({getattr(exc, "code", None), getattr(exc, "type", None)} & OUT_OF_CREDIT_CODES)
+
+
+def _should_skip(option: ModelOption, openai_out_of_credit: bool) -> bool:
+    """True when calling this model is pointless (no credit) or not allowed (Gemini's budget is used up)."""
+    if option.provider == "openai" and openai_out_of_credit:
+        logger.warning("OpenAI is out of credit; skipping %s", option.model)
+        return True
+    if option.provider == "gemini" and gemini_budget.is_exhausted():
+        logger.warning("Gemini's daily token budget is used up; skipping %s", option.model)
+        return True
+    return False
+
+
+def _record_tokens(option: ModelOption, tokens: int) -> None:
+    """Charge an answer to the daily budget, and to Gemini's own budget when it answered."""
+    token_budget.record(tokens)
+    if option.provider == "gemini":
+        gemini_budget.record(tokens)
+
+
 def candidate_models() -> list[str]:
-    """The primary model, then the fallback model (if set and different)."""
+    """The primary OpenAI model, then the OpenAI fallback model (if set and different)."""
     models = [settings.openai_model]
     fallback = settings.openai_fallback_model.strip()
     if fallback and fallback != settings.openai_model:
@@ -233,14 +319,22 @@ def _mock_response(user_message: str, chat_content: str) -> str:
     return f"Mock chatbot mode is active, but no portfolio content has been provided yet. You asked: {user_message}"
 
 
-def build_completion_options() -> dict[str, object]:
+def build_completion_options(provider: Provider = "openai") -> dict[str, object]:
     """Model options that work for both reasoning and older chat models.
 
     ``max_completion_tokens`` replaces the deprecated ``max_tokens`` (which
     reasoning models reject). It goes in ``extra_body`` because the pinned
     openai SDK predates that keyword. Temperature is only sent when configured,
-    since reasoning models reject any non-default value.
+    since reasoning models reject any non-default value. OPENAI_TEMPERATURE is
+    never sent to Gemini.
     """
+    if provider == "gemini":
+        return {
+            "extra_body": {
+                "max_completion_tokens": settings.openai_max_completion_tokens,
+                "reasoning_effort": GEMINI_REASONING_EFFORT,
+            }
+        }
     options: dict[str, object] = {
         "extra_body": {"max_completion_tokens": settings.openai_max_completion_tokens},
     }
@@ -258,7 +352,7 @@ def _extract_answer(response: object) -> str:
     # Most often finish_reason == "length": the token budget ran out (for a
     # reasoning model, possibly all on hidden reasoning) before any answer.
     logger.warning(
-        "OpenAI returned no answer text (finish_reason=%s)",
+        "The model returned no answer text (finish_reason=%s)",
         getattr(choice, "finish_reason", None),
     )
     return EMPTY_ANSWER_MESSAGE
@@ -411,14 +505,14 @@ async def _plan(message: str, history: list[ChatMessage], trace: ChatTrace) -> C
     return _plan_from_retrieval(outcome, message, history)
 
 
-async def _complete(model: str, messages: list[dict[str, str]]) -> tuple[str, object]:
+async def _complete(option: ModelOption, messages: list[dict[str, str]]) -> tuple[str, object]:
     """One non-streaming completion; returns the answer and the provider's usage object (or None)."""
-    client = _get_client()
-    options = build_completion_options()
+    client = _client_for(option.provider)
+    options = build_completion_options(option.provider)
     # NOT_GIVEN leaves temperature out of the request entirely (reasoning
     # models reject any non-default value).
     response = await client.chat.completions.create(
-        model=model,
+        model=option.model,
         messages=cast("list[ChatCompletionMessageParam]", messages),
         extra_body=options["extra_body"],
         temperature=cast("float | NotGiven", options.get("temperature", NOT_GIVEN)),
@@ -436,17 +530,22 @@ async def answer_plan(plan: ChatPlan) -> ChatReply:
     if plan.reply is not None:
         return plan.reply
 
-    for model in candidate_models():
+    openai_out_of_credit = False
+    for option in model_options():
+        if _should_skip(option, openai_out_of_credit):
+            continue
+        model = option.model
         generation = _start_generation(plan, model)
         try:
-            answer, usage = await _complete(model, plan.messages)
+            answer, usage = await _complete(option, plan.messages)
         except OpenAIError as exc:
+            openai_out_of_credit = openai_out_of_credit or (option.provider == "openai" and is_out_of_credit(exc))
             generation.end(level="ERROR", status_message=f"{type(exc).__name__}: {exc}")
             logger.exception("Chat model %s failed; trying the next option", model)
             continue
         generation.end(output=answer, usage_details=_usage_details(usage))
         tokens = _count_tokens(getattr(usage, "total_tokens", None), plan.messages, answer)
-        token_budget.record(tokens)
+        _record_tokens(option, tokens)
         reply = ChatReply(answer, "llm", model, plan.sources)
         _log_answer(reply, tokens, plan.context, plan.index_version)
         _end_trace(plan, reply, tokens)
@@ -472,12 +571,14 @@ class _StreamUsage:
     completion_tokens: int | None = None
 
 
-async def _stream_model(model: str, messages: list[dict[str, str]], usage: _StreamUsage) -> AsyncGenerator[str, None]:
+async def _stream_model(
+    option: ModelOption, messages: list[dict[str, str]], usage: _StreamUsage
+) -> AsyncGenerator[str, None]:
     """Yield answer text pieces from one streaming completion."""
-    client = _get_client()
-    options = build_completion_options()
+    client = _client_for(option.provider)
+    options = build_completion_options(option.provider)
     stream = await client.chat.completions.create(
-        model=model,
+        model=option.model,
         messages=cast("list[ChatCompletionMessageParam]", messages),
         stream=True,
         stream_options={"include_usage": True},
@@ -521,12 +622,16 @@ async def _stream_models(plan: ChatPlan) -> AsyncIterator[ChatStreamEvent]:
     if plan.sources:
         yield ChatStreamEvent("sources", sources=plan.sources)
 
-    for model in candidate_models():
+    openai_out_of_credit = False
+    for option in model_options():
+        if _should_skip(option, openai_out_of_credit):
+            continue
+        model = option.model
         usage = _StreamUsage()
         parts: list[str] = []
         generation = _start_generation(plan, model)
         try:
-            async with aclosing(_stream_model(model, plan.messages, usage)) as pieces:
+            async with aclosing(_stream_model(option, plan.messages, usage)) as pieces:
                 async for piece in pieces:
                     if not parts:
                         generation.update(completion_start_time=datetime.now(UTC))  # time to first token
@@ -534,8 +639,9 @@ async def _stream_models(plan: ChatPlan) -> AsyncIterator[ChatStreamEvent]:
                     yield ChatStreamEvent("delta", piece)
         except OpenAIError as exc:
             generation.end(level="ERROR", status_message=f"{type(exc).__name__}: {exc}", output="".join(parts))
+            openai_out_of_credit = openai_out_of_credit or (option.provider == "openai" and is_out_of_credit(exc))
             if parts:
-                token_budget.record(_count_tokens(None, plan.messages, "".join(parts)))
+                _record_tokens(option, _count_tokens(None, plan.messages, "".join(parts)))
                 logger.exception("Chat stream from %s broke off mid-answer", model)
                 plan.trace.end(level="ERROR", status_message="answer interrupted mid-stream")
                 yield ChatStreamEvent("error", INTERRUPTED_MESSAGE)
@@ -546,7 +652,7 @@ async def _stream_models(plan: ChatPlan) -> AsyncIterator[ChatStreamEvent]:
         answer = "".join(parts)
         generation.end(output=answer, usage_details=_usage_details(usage))
         tokens = _count_tokens(usage.total_tokens, plan.messages, answer)
-        token_budget.record(tokens)
+        _record_tokens(option, tokens)
         if not answer.strip():
             logger.warning("Chat stream from %s ended without answer text", model)
             yield ChatStreamEvent("delta", EMPTY_ANSWER_MESSAGE)

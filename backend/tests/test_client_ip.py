@@ -1,6 +1,7 @@
 """Tests for finding the visitor's IP behind a proxy (app/core/client_ip.py)."""
 
 import logging
+from collections.abc import Callable, Iterator
 
 import pytest
 from fastapi import FastAPI, Request
@@ -16,6 +17,7 @@ from app.core.client_ip import (
     parse_ip,
     reset_report,
     resolve_client_ip,
+    warn_if_visitors_share_limits,
 )
 from app.core.rate_limit import build_limiter
 
@@ -146,3 +148,78 @@ def test_rate_limits_are_per_visitor_behind_the_proxy(monkeypatch: pytest.Monkey
     assert client.get("/limited", headers=visitor_a).status_code == 200
     assert client.get("/limited", headers=visitor_b).status_code == 200  # a different visitor isn't blocked
     assert client.get("/limited", headers=faked_a).status_code == 429  # a faked prefix doesn't reset A's limit
+
+
+# --- the real chat endpoint behind a proxy -----------------------------------------------
+
+VISITORS = 30
+
+
+@pytest.fixture(params=["1 hop", "3 hops", "Cloudflare header"])
+def proxied_chat(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Iterator[Callable[..., int]]:
+    """Ask the real /api/chat as a visitor, for each supported proxy setup; returns the status code."""
+    from app.api.routes.chat import limiter
+    from app.main import app
+    from app.services import openai_service
+
+    cloudflare = request.param == "Cloudflare header"
+    proxies = "" if request.param == "1 hop" else ", 172.70.0.1, 10.0.0.2"  # appended after the visitor
+    monkeypatch.setattr(openai_service.settings, "chat_mode", "mock")
+    monkeypatch.setattr(client_ip_module.settings, "client_ip_header", "CF-Connecting-IP" if cloudflare else "")
+    monkeypatch.setattr(client_ip_module.settings, "trusted_proxy_hops", 1 if request.param == "1 hop" else 3)
+    client = TestClient(app)
+
+    def ask(visitor: str, faked: str = "") -> int:
+        headers = {"X-Forwarded-For": f"{faked}, {visitor}{proxies}" if faked else f"{visitor}{proxies}"}
+        if cloudflare:
+            headers["CF-Connecting-IP"] = visitor  # the edge overwrites it, so it can't be faked
+        return client.post("/api/chat", json={"message": "Hello there"}, headers=headers).status_code
+
+    limiter.reset()
+    yield ask
+    limiter.reset()
+
+
+def test_thirty_visitors_do_not_block_each_other(proxied_chat: Callable[..., int]) -> None:
+    assert [proxied_chat(f"203.0.113.{number}") for number in range(1, VISITORS + 1)] == [200] * VISITORS
+
+
+def test_one_visitor_over_the_limit_is_blocked_alone(proxied_chat: Callable[..., int]) -> None:
+    limit = client_ip_module.settings.chat_rate_limit
+
+    assert [proxied_chat("203.0.113.1") for _ in range(limit + 1)] == [200] * limit + [429]
+    assert proxied_chat("203.0.113.2") == 200
+
+
+def test_a_faked_left_most_entry_does_not_bypass_the_limit(proxied_chat: Callable[..., int]) -> None:
+    limit = client_ip_module.settings.chat_rate_limit
+
+    statuses = [proxied_chat("203.0.113.1", faked=f"9.9.9.{number}") for number in range(limit + 1)]
+
+    assert statuses == [200] * limit + [429]
+
+
+@pytest.mark.parametrize(
+    ("environment", "hops", "header", "warnings"),
+    [
+        ("production", 0, "", 1),
+        ("production", 3, "", 0),
+        ("production", 0, "CF-Connecting-IP", 0),
+        ("development", 0, "", 0),
+    ],
+)
+def test_startup_warns_when_visitors_may_share_a_limit(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    environment: str,
+    hops: int,
+    header: str,
+    warnings: int,
+) -> None:
+    monkeypatch.setattr(client_ip_module.settings, "environment", environment)
+    monkeypatch.setattr(client_ip_module.settings, "trusted_proxy_hops", hops)
+    monkeypatch.setattr(client_ip_module.settings, "client_ip_header", header)
+
+    warn_if_visitors_share_limits()
+
+    assert caplog.text.count("TRUSTED_PROXY_HOPS is 0") == warnings

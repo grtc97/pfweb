@@ -1,6 +1,9 @@
-"""Daily model-token budget and the chat kill switch.
+"""Daily model-token budgets and the chat kill switch.
 
-The budget counts prompt + completion tokens per UTC day. Checks read an
+``token_budget`` covers every model; ``gemini_budget`` is a second, smaller
+cap for the Gemini backup, whose tokens count towards both.
+
+A budget counts prompt + completion tokens per UTC day. Checks read an
 in-memory counter, so they cost nothing. With REDIS_URL set, every recorded
 amount is also added to a per-day Redis key in the background, and the day's
 total is loaded back at startup: the budget survives restarts and redeploys,
@@ -46,7 +49,10 @@ class DailyTokenBudget:
     override) applies immediately; a limit of 0 means unlimited.
     """
 
-    def __init__(self, limit_getter: Callable[[], int], today: Callable[[], date] = utc_today) -> None:
+    def __init__(
+        self, limit_getter: Callable[[], int], today: Callable[[], date] = utc_today, name: str = "chat"
+    ) -> None:
+        self.name = name
         self._limit_getter = limit_getter
         self._today = today
         self._day = today()
@@ -60,7 +66,7 @@ class DailyTokenBudget:
         """Start a fresh count when the UTC day changes."""
         current = self._today()
         if current != self._day:
-            logger.info("Daily token budget reset", extra={"tokens_used_yesterday": self._used})
+            logger.info("Daily token budget reset", extra={"budget": self.name, "tokens_used_yesterday": self._used})
             self._day = current
             self._used = 0
 
@@ -81,7 +87,10 @@ class DailyTokenBudget:
         self._used += amount
         limit = self._limit_getter()
         if limit and self._used >= limit:
-            logger.warning("Daily token budget reached", extra={"tokens_used": self._used, "token_budget": limit})
+            logger.warning(
+                "Daily token budget reached",
+                extra={"budget": self.name, "tokens_used": self._used, "token_budget": limit},
+            )
         if amount and self._store is not None:
             self._schedule_persist(self._day, amount)
 
@@ -120,7 +129,7 @@ class DailyTokenBudget:
             return
         self._mark_store(True)
         self._used = max(self._used, stored)
-        logger.info("Loaded today's token usage from Redis", extra={"tokens_used": self._used})
+        logger.info("Loaded today's token usage from Redis", extra={"budget": self.name, "tokens_used": self._used})
 
     def _mark_store(self, healthy: bool, error: BaseException | None = None) -> None:
         """Track store health; log only when it changes, so an outage doesn't flood the logs."""
@@ -152,6 +161,7 @@ class DailyTokenBudget:
 
 
 token_budget = DailyTokenBudget(lambda: settings.chat_daily_token_budget)
+gemini_budget = DailyTokenBudget(lambda: settings.gemini_daily_token_budget, name="gemini")
 
 
 def chat_unavailable_reason() -> str | None:

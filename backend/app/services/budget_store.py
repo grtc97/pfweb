@@ -1,7 +1,8 @@
 """Where the daily token count is persisted, so it survives restarts and redeploys.
 
 Redis (Upstash's free tier in production) holds one integer per UTC day,
-``pfweb:tokens:<YYYY-MM-DD>``, which expires two days later. The in-memory
+``pfweb:tokens:<YYYY-MM-DD>`` (and ``pfweb:gemini-tokens:<YYYY-MM-DD>`` for
+the Gemini backup), which expires two days later. The in-memory
 counter in ``usage_budget`` stays the source for the per-request checks, so
 no request ever waits on Redis; the store is written after each model call
 and read once at startup.
@@ -17,6 +18,8 @@ from redis import asyncio as redis_asyncio
 # Keep a day's key a little past midnight UTC so a late write can't recreate it forever.
 KEY_TTL_SECONDS = 2 * 24 * 60 * 60
 DEFAULT_KEY_PREFIX = "pfweb:tokens"
+# Gemini's own, smaller budget is counted separately.
+GEMINI_KEY_PREFIX = "pfweb:gemini-tokens"
 # Upstash is a network hop away: never let a slow Redis hold up the app.
 SOCKET_TIMEOUT_SECONDS = 2.0
 
@@ -43,6 +46,10 @@ class RedisBudgetStore:
     def __init__(self, client: redis_asyncio.Redis, prefix: str = DEFAULT_KEY_PREFIX) -> None:
         self.client = client
         self.prefix = prefix
+
+    def with_prefix(self, prefix: str) -> RedisBudgetStore:
+        """A store for another budget on the same connection (close only one of them)."""
+        return type(self)(self.client, prefix)
 
     def key(self, day: date) -> str:
         """The Redis key for one UTC day."""

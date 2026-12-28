@@ -26,12 +26,12 @@ export const PAGE_HEADS: Record<string, PageHead> = {
     '/experience': {
         title: EXPERIENCE_PAGE.title,
         description:
-            'Experience of Ganesh R, Senior AI Engineer and Data Scientist in Pune: independent AI consulting, JetSynthesys (Amazon AI Awards 2021), skills and education.',
+            'Experience of Ganesh R, Senior AI Engineer and Data Scientist in Pune: multi-agent RAG systems, LLM cost optimization, JetSynthesys (Amazon AI Awards 2021), skills and education.',
     },
     '/projects': {
         title: PROJECTS_PAGE.title,
         description:
-            "Projects by Ganesh R: a zero-token-architecture finance chatbot, Wakau's multimodal recommendation system, and this portfolio and its AI assistant.",
+            "Projects by Ganesh R: BriefDesk (a multi-agent legal RAG system), a zero-token-architecture finance chatbot, Wakau's recommendation system, and this portfolio's AI assistant.",
     },
     '/contact': {
         title: CONTACT_PAGE.title,

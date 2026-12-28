@@ -5,7 +5,7 @@ retrieval-augmented generation (RAG). It is built like a small production servic
 evaluated index releases, hybrid retrieval, cited answers, graceful fallbacks, cost guards, tracing and
 an answer-quality eval suite.
 
-**Stack:** React + TypeScript (Vercel) · FastAPI (Render) · OpenAI · Qdrant Cloud · Upstash Redis ·
+**Stack:** React + TypeScript (Vercel) · FastAPI (Render) · OpenAI, with Gemini as backup · Qdrant Cloud · Upstash Redis ·
 Langfuse · GitHub Actions
 
 ## Highlights
@@ -41,7 +41,7 @@ flowchart LR
     RW --> HS["Hybrid search on alias<br/>dense + BM25 → RRF"]
     HS --> REL{"Relevant enough?"}
     REL -- no --> ABS["'Not in the portfolio'<br/>(no model call)"]
-    REL -- yes --> GEN["LLM answer with [n] citations<br/>(primary → fallback model)"]
+    REL -- yes --> GEN["LLM answer with [n] citations<br/>(OpenAI → OpenAI backup → Gemini)"]
     HS -. unavailable .-> FULL["Full-content prompt"]
     FULL --> GEN
     GEN --> SSE["Streamed to the browser<br/>sources event + text"]
@@ -90,8 +90,9 @@ prompt). Rule checks (required facts, refusals, forbidden text, citation validit
 
 ## Reliability and cost guards
 
-Per-request timeouts, a fallback model, then a fixed message (never a raw error); a daily token budget and
-a kill switch; per-visitor rate limits keyed on the proxy-written `X-Forwarded-For` entry, so a faked header
+Per-request timeouts, two backup models (the last from another provider, so running out of credit with one
+doesn't stop the bot), then a fixed message (never a raw error); a daily token budget, a smaller one for the
+pricier backup, and a kill switch; per-visitor rate limits keyed on the proxy-written `X-Forwarded-For` entry, so a faked header
 can't bypass them; personal data
 masked before traces leave the server; prompt and index versions recorded on every answer.
 

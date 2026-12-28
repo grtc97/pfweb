@@ -18,6 +18,7 @@ from app.api.routes.contact import router as contact_router
 from app.api.routes.feedback import router as feedback_router
 from app.api.routes.health import router as health_router
 from app.core import tracing
+from app.core.client_ip import warn_if_visitors_share_limits
 from app.core.config import settings
 from app.core.logging_config import (
     REQUEST_ID_HEADER,
@@ -26,8 +27,9 @@ from app.core.logging_config import (
     resolve_log_format,
 )
 from app.rag.retriever import get_retriever
-from app.services.budget_store import BudgetStore, redis_budget_store_from_url
-from app.services.usage_budget import token_budget
+from app.services.budget_store import GEMINI_KEY_PREFIX, BudgetStore, redis_budget_store_from_url
+from app.services.openai_service import gemini_configured
+from app.services.usage_budget import gemini_budget, token_budget
 
 configure_logging(resolve_log_format(settings.log_format, settings.environment), settings.log_level)
 logger = logging.getLogger("webpf")
@@ -77,13 +79,17 @@ REDIS_STARTUP_TIMEOUT_SECONDS = 3
 
 
 async def connect_budget_store() -> BudgetStore | None:
-    """With REDIS_URL set, persist the token budget there and load today's total."""
+    """With REDIS_URL set, persist both token budgets there and load today's totals."""
     if not settings.redis_url:
         return None
     store = redis_budget_store_from_url(settings.redis_url)
     token_budget.attach_store(store)
+    gemini_budget.attach_store(store.with_prefix(GEMINI_KEY_PREFIX))
     try:
-        await asyncio.wait_for(token_budget.load_from_store(), timeout=REDIS_STARTUP_TIMEOUT_SECONDS)
+        await asyncio.wait_for(
+            asyncio.gather(token_budget.load_from_store(), gemini_budget.load_from_store()),
+            timeout=REDIS_STARTUP_TIMEOUT_SECONDS,
+        )
     except TimeoutError:
         logger.warning("Redis did not answer at startup; counting tokens in memory until it does")
     return store
@@ -91,7 +97,7 @@ async def connect_budget_store() -> BudgetStore | None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Connect the token budget to Redis and (with RAG on) load the BM25 model in the background."""
+    """Connect the token budgets to Redis and (with RAG on) load the BM25 model in the background."""
     store = await connect_budget_store()
     if settings.rag_enabled:
         retriever = get_retriever()
@@ -102,9 +108,10 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     yield
     tracing.flush()  # send traces still queued in the background exporter
     if store is not None:
-        await token_budget.flush()
-        token_budget.attach_store(None)
-        await store.close()
+        for budget in (token_budget, gemini_budget):
+            await budget.flush()
+            budget.attach_store(None)
+        await store.close()  # both budgets share this connection
 
 
 def create_app() -> FastAPI:
@@ -117,14 +124,16 @@ def create_app() -> FastAPI:
     _register_routes(app)
 
     logger.info(
-        "%s started (chat_mode=%s, contact_mode=%s, rag_enabled=%s, redis=%s, tracing=%s)",
+        "%s started (chat_mode=%s, contact_mode=%s, rag_enabled=%s, gemini_backup=%s, redis=%s, tracing=%s)",
         settings.app_name,
         settings.chat_mode,
         settings.contact_mode,
         settings.rag_enabled,
+        "on" if gemini_configured() else "off",
         "on" if settings.redis_url else "off",
         "on" if tracing.is_configured() else "off",
     )
+    warn_if_visitors_share_limits()
     return app
 
 

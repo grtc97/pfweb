@@ -118,10 +118,13 @@ async def test_run_mode_counts_tokens_and_restores_settings() -> None:
     assert (settings.rag_enabled, settings.chat_mode, settings.chat_daily_token_budget) == before
 
 
-def test_eval_settings_switches_mode_and_lifts_the_cap() -> None:
+def test_eval_settings_switches_mode_and_lifts_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
     settings = answer_eval.settings
+    monkeypatch.setattr(settings, "gemini_api_key", "gemini-test")
     with eval_settings("full"):
         assert (settings.rag_enabled, settings.chat_mode, settings.chat_daily_token_budget) == (False, "openai", 0)
+        assert settings.gemini_api_key == ""  # evals measure OpenAI and never spend Gemini credit
+    assert settings.gemini_api_key == "gemini-test"
 
 
 @pytest.mark.asyncio

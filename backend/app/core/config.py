@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     openai_max_retries: int = Field(default=1, ge=0, le=5)
     # Tried when the primary model fails; empty disables it.
     openai_fallback_model: str = "gpt-4o-mini"
+    # Last backup, on a separate Google balance: used when both OpenAI models
+    # fail or OpenAI is out of credit. An empty key (or model) turns it off.
+    gemini_api_key: str = ""
+    gemini_fallback_model: str = "gemini-3.8-flash"
     # Folder of knowledge files (one markdown file per topic, with frontmatter).
     chat_content_dir: str = "app/content/knowledge"
     # --- Retrieval (RAG) ---
@@ -66,7 +70,7 @@ class Settings(BaseSettings):
     embedding_dimensions: int = Field(default=512, ge=64, le=3072)
     # Sparse (keyword) model, computed locally with FastEmbed.
     sparse_model: str = "Qdrant/bm25"
-    # Where FastEmbed caches model files; empty = FastEmbed's default (a temp folder).
+    # Only for a SPARSE_MODEL other than Qdrant/bm25: folder that already holds its files (never downloaded).
     fastembed_cache_dir: str = ""
     # Chunks longer than this are split at headings, then between paragraphs.
     rag_chunk_max_chars: int = Field(default=1500, ge=200, le=8000)
@@ -90,8 +94,9 @@ class Settings(BaseSettings):
     # and the daily token budget live in memory (reset on restart). Set, they
     # persist and are shared; if Redis goes down both fall back to memory.
     redis_url: str = ""
-    # Langfuse tracing (empty keys = off). Host: https://us.cloud.langfuse.com
-    # or https://cloud.langfuse.com (EU); empty = the SDK's default.
+    # Langfuse tracing (empty keys = off). Host: https://us.cloud.langfuse.com,
+    # https://cloud.langfuse.com (EU) or https://jp.cloud.langfuse.com (Japan);
+    # empty = the SDK's default.
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = ""
@@ -108,9 +113,12 @@ class Settings(BaseSettings):
     chat_rate_limit: int = Field(default=10, ge=1, le=100)
     # Kill switch: false stops all model calls (fixed answers still work).
     chat_enabled: bool = True
-    # Model tokens (prompt + completion) allowed per UTC day; 0 = unlimited.
-    # Counted in memory, so it resets when the server restarts.
+    # Model tokens (prompt + completion, every provider) allowed per UTC day;
+    # 0 = unlimited. Persisted in Redis when REDIS_URL is set.
     chat_daily_token_budget: int = Field(default=300_000, ge=0)
+    # Extra, smaller cap for Gemini alone, which costs several times more per
+    # token. Used up = Gemini is skipped; 0 = unlimited.
+    gemini_daily_token_budget: int = Field(default=60_000, ge=0)
     feedback_rate_limit: int = Field(default=20, ge=1, le=100)
     # Contact form delivery: "mock" (no email), "resend" (HTTPS API) or "smtp".
     contact_mode: str = "mock"

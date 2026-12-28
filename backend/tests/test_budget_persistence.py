@@ -13,7 +13,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app import main as main_module
 from app.api.routes import health as health_route
-from app.services.budget_store import KEY_TTL_SECONDS, RedisBudgetStore, redis_budget_store_from_url
+from app.services.budget_store import GEMINI_KEY_PREFIX, KEY_TTL_SECONDS, RedisBudgetStore, redis_budget_store_from_url
 from app.services.usage_budget import DailyTokenBudget
 
 DAY = date(2026, 12, 12)
@@ -251,6 +251,26 @@ def test_app_lifespan_attaches_and_closes_the_store(monkeypatch: pytest.MonkeyPa
 
     assert redis.closed
     assert budget.store_healthy is None  # detached at shutdown
+
+
+@pytest.mark.asyncio
+async def test_gemini_budget_uses_its_own_key_on_the_same_connection(monkeypatch: pytest.MonkeyPatch) -> None:
+    redis = FakeRedis()
+    redis.data = {"pfweb:tokens:2026-12-12": 500, "pfweb:gemini-tokens:2026-12-12": 70}
+    chat, gemini = _budget(), _budget()
+    monkeypatch.setattr(main_module.settings, "redis_url", "rediss://example")
+    monkeypatch.setattr(main_module, "redis_budget_store_from_url", lambda _url: RedisBudgetStore(redis))  # type: ignore[arg-type]
+    monkeypatch.setattr(main_module, "token_budget", chat)
+    monkeypatch.setattr(main_module, "gemini_budget", gemini)
+
+    await main_module.connect_budget_store()
+    assert (chat.used, gemini.used) == (500, 70)  # both survive a restart
+
+    gemini.record(5)
+    await gemini.flush()
+
+    assert redis.data == {"pfweb:tokens:2026-12-12": 500, f"{GEMINI_KEY_PREFIX}:2026-12-12": 75}
+    assert redis.ttl == {f"{GEMINI_KEY_PREFIX}:2026-12-12": KEY_TTL_SECONDS}
 
 
 def test_health_reports_redis(monkeypatch: pytest.MonkeyPatch) -> None:

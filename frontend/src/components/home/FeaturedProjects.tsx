@@ -55,7 +55,7 @@ type FeaturedProjectsProps = {
     showPlaceholders?: boolean
 }
 
-/** 2–3 clickable project cards with outcome, tech tags and links. */
+/** Clickable project cards with outcome, tech tags and links. */
 export function FeaturedProjects({
     projects = HOME_PROJECTS,
     showPlaceholders = shouldShowPlaceholders(),

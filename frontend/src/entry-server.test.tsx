@@ -5,7 +5,7 @@ import { PRERENDER_ROUTES, render } from './entry-server'
 describe('server render (used for pre-rendering)', () => {
     it.each([
         ['/', ['Ganesh R', 'What I bring', 'Featured projects']],
-        ['/experience', ['Ganesh R', 'Independent AI Engineer &amp; Data Scientist', 'Earlier roles', 'Education']],
+        ['/experience', ['Ganesh R', 'Freelancer · Pune, India', 'Earlier roles', 'Education']],
         ['/projects', ['Zero Token Architecture Finance Chatbot', 'Wakau Recommendation System']],
         ['/contact', ['Let&#x27;s Connect', 'Send Message']],
     ])('renders %s with its real content and a single h1', (route, expected) => {

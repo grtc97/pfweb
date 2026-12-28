@@ -27,6 +27,7 @@ TEST_ENV_OVERRIDES = {
     "LANGFUSE_HOST": "",
     "CLIENT_IP_HEADER": "",
     "TRUSTED_PROXY_HOPS": "0",
+    "GEMINI_API_KEY": "",
 }
 os.environ.update(TEST_ENV_OVERRIDES)
 
@@ -59,11 +60,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 @pytest.fixture(autouse=True)
 def _fresh_token_budget() -> None:
-    """Start every test with an unused daily token budget.
+    """Start every test with unused daily token budgets.
 
     Imported here, not at module level, so test modules can set CHAT_MODE and
     reload settings before the app is first imported.
     """
-    from app.services.usage_budget import token_budget
+    from app.services.usage_budget import gemini_budget, token_budget
 
     token_budget.reset()
+    gemini_budget.reset()
+    gemini_budget.attach_store(None)  # the startup tests connect it to a fake Redis

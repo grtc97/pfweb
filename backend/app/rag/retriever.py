@@ -297,7 +297,7 @@ class Retriever:
         return outcome
 
     def warm_up(self) -> None:
-        """Load the BM25 model now (it downloads its files on first use)."""
+        """Load the BM25 model now, so the first question doesn't wait for it."""
         try:
             self.sparse.embed_query("warm up")
         except EmbeddingError:

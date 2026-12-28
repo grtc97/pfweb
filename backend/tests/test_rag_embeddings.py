@@ -1,5 +1,7 @@
 """Tests for the dense and sparse encoders (app/rag/embeddings.py). No real API calls."""
 
+import socket
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -117,6 +119,40 @@ def test_sparse_encoder_reports_load_failures() -> None:
 
     with pytest.raises(EmbeddingError, match="could not load sparse model"):
         encoder.embed_query("q")
+
+
+def test_bm25_loads_from_the_repository_without_network_or_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    def no_network(*args: object, **kwargs: object) -> None:
+        raise AssertionError("BM25 tried to use the network")
+
+    monkeypatch.setattr(socket.socket, "connect", no_network)
+    monkeypatch.setattr(socket, "getaddrinfo", no_network)
+    encoder = FastEmbedSparseEncoder("Qdrant/bm25", str(tmp_path))
+
+    # "the", "of" and "a" are stop words, so only one term is left in each text.
+    assert len(encoder.embed_query("the chatbot").indices) == 1
+    assert len(encoder.embed_documents(["a chatbot of the"])[0].indices) == 1
+    assert [path for path in tmp_path.rglob("*") if path.is_file()] == []
+
+
+def test_bm25_fails_clearly_when_its_word_list_is_missing(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr(embeddings, "BM25_FILES_DIR", tmp_path)
+
+    with pytest.raises(EmbeddingError, match="stop-word list not found"):
+        FastEmbedSparseEncoder("Qdrant/bm25").embed_query("q")
+
+
+def test_other_sparse_models_are_never_downloaded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    load = MagicMock(return_value=_FakeFastEmbedModel())
+    monkeypatch.setattr("fastembed.SparseTextEmbedding", load)
+
+    FastEmbedSparseEncoder("other/model", str(tmp_path)).embed_query("q")
+
+    load.assert_called_once_with(
+        "other/model", cache_dir=str(tmp_path), local_files_only=True, specific_model_path=None
+    )
 
 
 def test_sparse_encoder_from_settings(monkeypatch: pytest.MonkeyPatch) -> None:
